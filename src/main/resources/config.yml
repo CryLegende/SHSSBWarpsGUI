@@ -44,10 +44,25 @@
 # Un joueur déjà aveugle pour une autre raison n'est pas touché.
 aveugler-pendant-dialogues: true
 
+# Sons des menus : sound (nom Bukkit ou clé minecraft:..., none = aucun son), volume, pitch.
+# Un objet (click-sound) ou un menu (default-click-sound) peut garder son propre son { sound, volume, pitch } à la place.
+sons:
+  # Page suivante ou précédente, sous-menu, retour, fermer (ouvrir le menu par la commande ne fait aucun bruit)
+  navigation: { sound: "ITEM_BOOK_PAGE_TURN", volume: 0.8, pitch: 1.0 }
+  # Interrupteur allumé (warp rendu public)
+  clic: { sound: "UI_BUTTON_CLICK", volume: 0.25, pitch: 1.0 }
+  # Interrupteur éteint (warp rendu privé)
+  clic-off: { sound: "UI_BUTTON_CLICK", volume: 0.25, pitch: 0.8 }
+  # Action faite : emplacement redéfini, mise en avant achetée ou retirée, warp supprimé
+  validation: { sound: "ENTITY_EXPERIENCE_ORB_PICKUP", volume: 0.35, pitch: 1.2 }
+  # Action refusée : warp privé, île verrouillée ou bannie, pas assez d'argent, warp introuvable
+  refus: { sound: "ENTITY_VILLAGER_NO", volume: 0.6, pitch: 1.0 }
+  # Le joueur vient d'être téléporté à un warp
+  teleportation: { sound: "ENTITY_ENDERMAN_TELEPORT", volume: 0.3, pitch: 1.0 }
+
 main-gui:
   title: "&8&lMenu &8| Warps des joueurs"
   size: 54
-  default-click-sound: { sound: "UI_BUTTON_CLICK", volume: 1.0, pitch: 1.0 }
   items:
     filler_cadre_complet:
       material: "GRAY_STAINED_GLASS_PANE"
@@ -60,7 +75,6 @@ main-gui:
       lore-template: []
       action: "PREVIOUS_PAGE"
       slots: "48"
-      click-sound: { sound: "ITEM_BOOK_PAGE_TURN", volume: 1.0, pitch: 0.8 }
     bouton_retour_ile_main:
       material: "PAPER"
       name-template: "&C⤾ Retour &7(Clic)"
@@ -68,14 +82,12 @@ main-gui:
       action: "COMMAND"
       command: "is panel"
       slots: "49"
-      click-sound: { sound: "ENTITY_ENDERMAN_TELEPORT", volume: 0.8, pitch: 1.0 }
     bouton_page_suivante:
       material: "ARROW"
       name-template: "&aPage Suivante"
       lore-template: []
       action: "NEXT_PAGE"
       slots: "50"
-      click-sound: { sound: "ITEM_BOOK_PAGE_TURN", volume: 1.0, pitch: 1.2 }
   dynamic-item-template:
     material: "PLAYER_HEAD"
     name-template: "&fWarps de &e%player_name%"
@@ -112,7 +124,6 @@ favorites:
 player-warps-gui:
   title: "&8Warps de &l%target_player_name%"
   size: 45
-  default-click-sound: { sound: "ENTITY_EXPERIENCE_ORB_PICKUP", volume: 0.7, pitch: 1.2 }
   items:
     filler_pwg_cadre:
       material: "BLACK_STAINED_GLASS_PANE"
@@ -206,7 +217,6 @@ player-warps-gui:
 manage-warp-gui:
   title: "&lWarps &r| Gérer &l%warp_name%"
   size: 36
-  default-click-sound: { sound: "BLOCK_ANVIL_USE", volume: 1.0, pitch: 1.2 }
   max-lore-lines: 5 # Nombre maximum de lignes pour la description /setdesc
   items:
     filler_manage_cadre:
@@ -220,7 +230,6 @@ manage-warp-gui:
       name-template: "&C⤾ Retour &7(Liste des warps)"
       action: "BACK"
       slots: "31" # Centre bas pour size 36
-      click-sound: {sound: "UI_BUTTON_CLICK", volume: 1.0, pitch: 0.8}
 
     bouton_set_icon_manage:
       material: "ITEM_FRAME"

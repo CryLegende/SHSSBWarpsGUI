@@ -23,6 +23,9 @@ public class ConfigManager {
     private final SHSSBWarpsGUI plugin;
     public FileConfiguration config;
 
+    // Sons de la charte (section sons de config.yml) : navigation, clic, clic-off, validation, refus, teleportation
+    private final Map<String, SoundConfig> sons = new HashMap<>();
+
     public GuiConfig mainGuiConfig;
     public GuiConfig playerWarpsGuiConfig;
     public GuiConfig manageWarpGuiConfig;
@@ -84,6 +87,7 @@ public class ConfigManager {
         plugin.saveDefaultConfig();
         plugin.reloadConfig();
         config = plugin.getConfig();
+        loadSons();
         // Les textes sont dans messages.yml, aux mêmes chemins que l'ancien config.yml
         FileConfiguration texts = plugin.getTexts();
 
@@ -188,7 +192,7 @@ public class ConfigManager {
             null);
         if (manageWarpGuiConfig == null) {
             plugin.getLogger().severe("ÉCHEC CRITIQUE du chargement de la configuration pour 'manage-warp-gui'.");
-            manageWarpGuiConfig = new GuiConfig("Erreur ManageWarp", 27, new SoundConfig(Sound.UI_BUTTON_CLICK, 1, 1), new ArrayList<>(), null, null, new ArrayList<>());
+            manageWarpGuiConfig = new GuiConfig("Erreur ManageWarp", 27, null, new ArrayList<>(), null, null, new ArrayList<>());
         }
 
 
@@ -283,7 +287,7 @@ public class ConfigManager {
 
         if (section == null) {
             plugin.getLogger().warning("Section GUI '" + basePath + "' manquante! Une config par défaut minimale sera utilisée.");
-            SoundConfig errorSound = new SoundConfig(Sound.UI_BUTTON_CLICK, 1f, 1f);
+            SoundConfig errorSound = null;
             ItemConfig errorDynamic = (dynamicItemConfigPath != null) ? new ItemConfig(effectiveDefaultDynMat, "Erreur Template Dyn", Collections.emptyList(), effectiveDefaultDynAct, null, 0, false, null, null) : null;
             ItemConfig errorFeatured = (featuredDynamicItemConfigPath != null) ? new ItemConfig(effectiveDefaultFeatMat, "Erreur Template Feat", Collections.emptyList(), effectiveDefaultFeatAct, null, 0, true, null, null) : null;
             List<Integer> defaultDynSlots = (dynamicSlotsConfigPath != null) ? getDefaultSlotsForGui(basePath, 27) : Collections.emptyList();
@@ -292,7 +296,7 @@ public class ConfigManager {
 
         String title = section.getString("title", "Inventaire " + basePath);
         int size = section.getInt("size", 27);
-        SoundConfig defaultSound = loadSoundConfig(section.getConfigurationSection("default-click-sound"), new SoundConfig(Sound.UI_BUTTON_CLICK, 1f, 1f));
+        SoundConfig defaultSound = loadSoundConfig(section.getConfigurationSection("default-click-sound"), null);
 
         List<ConfiguredItem> staticItemsList = new ArrayList<>();
         ConfigurationSection itemsSection = section.getConfigurationSection("items");
@@ -360,9 +364,32 @@ public class ConfigManager {
         return new ItemConfig(material, name, lore, action, command, modelData, glow, nbtMap, sound);
     }
 
+    private void loadSons() {
+        Map<String, SoundConfig> loaded = new HashMap<>();
+        ConfigurationSection section = config.getConfigurationSection("sons");
+        if (section != null) {
+            for (String key : section.getKeys(false)) {
+                SoundConfig sound = loadSoundConfig(section.getConfigurationSection(key), null);
+                if (sound != null) loaded.put(key, sound);
+            }
+        }
+        sons.clear();
+        sons.putAll(loaded);
+    }
+
+    /** Joue au joueur le son sons.<categorie> du config.yml ; une catégorie absente ou sur « none » ne joue rien. */
+    public void play(org.bukkit.entity.Player player, String category) {
+        SoundConfig sound = sons.get(category);
+        if (player == null || sound == null || sound.sound == null) return;
+        player.playSound(player.getLocation(), sound.sound, sound.volume, sound.pitch);
+    }
+
     private SoundConfig loadSoundConfig(ConfigurationSection section, SoundConfig defaultConfig) {
         if (section == null) return defaultConfig;
         String raw = section.getString("sound");
+        if (raw != null && (raw.isBlank() || raw.trim().equalsIgnoreCase("none"))) {
+            return new SoundConfig(null, 1f, 1f);
+        }
         Sound sound = raw == null
             ? (defaultConfig != null ? defaultConfig.sound : Sound.UI_BUTTON_CLICK)
             : sound(raw);

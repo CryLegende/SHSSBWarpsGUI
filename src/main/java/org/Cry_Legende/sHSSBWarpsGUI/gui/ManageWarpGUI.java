@@ -179,12 +179,14 @@ public class ManageWarpGUI extends BaseGUI {
                 // Comme /is setwarp : l'emplacement doit rester dans l'île, sinon un warp public mènerait n'importe où
                 if (!island.isInsideRange(player.getLocation())) {
                     ChatUtils.sendMessage(player, "&cVous devez vous trouver sur l'île du warp pour déplacer son emplacement.");
+                    cfgMgr.play(player, "refus");
                     break;
                 }
                 this.warpToManage.setLocation(player.getLocation());
                 // SuperiorSkyblockAPI.getSuperiorSkyblock().getGrid().saveIsland(this.island); // Si SSB2 ne sauvegarde pas automatiquement
                 messageToSend = cfgMgr.msgWarpLocSet.replace("%warp_name%", warpNameFromPDC);
                 ChatUtils.sendMessage(player, messageToSend);
+                cfgMgr.play(player, "validation");
                 open(); // Re-open GUI to reflect changes if any (though location is not visible in this GUI)
                 break;
             case "TOGGLE_WARP_PRIVACY":
@@ -196,6 +198,7 @@ public class ManageWarpGUI extends BaseGUI {
                     .replace("%warp_name%", warpNameFromPDC)
                     .replace("%status%", statusText);
                 ChatUtils.sendMessage(player, messageToSend);
+                cfgMgr.play(player, currentPrivateStatus ? "clic" : "clic-off"); // devenu visible : allumé ; devenu privé : éteint
                 open(); // Re-open to update button text/material
                 break;
             case "MANAGE_WARP_FEATURE": // Cliqué depuis ManageWarpGUI, ouvre le confirm GUI de feature
@@ -208,6 +211,7 @@ public class ManageWarpGUI extends BaseGUI {
                 String warpNameToDelete = getItemPersistentData(clickedItem, WARP_NAME_KEY); // Devrait être le même que this.warpToManage.getName()
                 if (warpNameToDelete == null || !warpNameToDelete.equals(this.warpToManage.getName())) {
                     ChatUtils.sendMessage(player, "&cErreur lors de la confirmation de suppression (incohérence de nom).");
+                    cfgMgr.play(player, "refus");
                     return;
                 }
                 deleteWarpAndReturn(player, warpNameToDelete);
@@ -273,6 +277,7 @@ public class ManageWarpGUI extends BaseGUI {
         // SuperiorSkyblockAPI.getSuperiorSkyblock().getGrid().saveIsland(this.island);
         String messageToSend = plugin.getConfigManager().msgWarpDeleted.replace("%warp_name%", warpNameToDelete);
         ChatUtils.sendMessage(player, messageToSend);
+        plugin.getConfigManager().play(player, "validation");
 
         // Revenir au GUI précédent (PlayerSpecificWarpsGUI) et le rafraîchir
         if (previousGui instanceof PlayerSpecificWarpsGUI) {
@@ -324,7 +329,7 @@ public class ManageWarpGUI extends BaseGUI {
         ItemConfig yesDeleteCfg = new ItemConfig("RED_WOOL", "&c&lOui, Supprimer",
             List.of("&4Cette action est irréversible!", "&7Le warp &c%warp_name%&7 sera effacé."),
             "DO_DELETE_WARP", null, 0, true, null,
-            new SoundConfig(Sound.ENTITY_VILLAGER_NO, 1f, 0.8f));
+            null);
         ItemStack yesDeleteItem = buildItemFromConfig(yesDeleteCfg, player, placeholders);
         setItemPersistentData(yesDeleteItem, WARP_NAME_KEY, warpToManage.getName()); // S'assurer que le nom du warp est sur le bouton
 
@@ -332,7 +337,7 @@ public class ManageWarpGUI extends BaseGUI {
         ItemConfig noCancelCfg = new ItemConfig("GREEN_WOOL", "&a&lNon, Annuler",
             List.of("&7Retourner au menu de gestion."),
             "BACK_FROM_CONFIRM_TO_PREVIOUS", null, 0, false, null,
-            new SoundConfig(Sound.UI_BUTTON_CLICK, 1f, 1.2f));
+            null);
         ItemStack noCancelItem = buildItemFromConfig(noCancelCfg, player, placeholders);
         // L'action BACK_FROM_CONFIRM_TO_PREVIOUS est gérée par GuiListener pour retourner à `this` (ManageWarpGUI)
 

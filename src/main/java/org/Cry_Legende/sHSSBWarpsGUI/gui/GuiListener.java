@@ -143,13 +143,13 @@ public class GuiListener implements Listener {
                         itemFullConfig = cfgMgr.unfeatureWarpButtonConfig;
                         break;
                     case "DO_DELETE_WARP":
-                        itemFullConfig = new ItemConfig("RED_WOOL", "Suppr", Collections.emptyList(), "DO_DELETE_WARP", null, 0, false, null, new SoundConfig(Sound.ENTITY_VILLAGER_NO, 1f, 0.8f));
+                        itemFullConfig = new ItemConfig("RED_WOOL", "Suppr", Collections.emptyList(), "DO_DELETE_WARP", null, 0, false, null, null);
                         break;
                     case "BACK_FROM_CONFIRM_TO_PREVIOUS":
                     case "BACK":
                         List<String> cancelLore = cfgMgr.itemCancelLoreFeatureConfirmGui;
                         String cancelName = cfgMgr.itemCancelNameFeatureConfirmGui;
-                        itemFullConfig = new ItemConfig("BARRIER", cancelName, cancelLore, actionPDC, null, 0, false, null, new SoundConfig(Sound.UI_BUTTON_CLICK, 1f, 1.2f));
+                        itemFullConfig = new ItemConfig("BARRIER", cancelName, cancelLore, actionPDC, null, 0, false, null, null);
                         break;
                 }
             }
@@ -157,19 +157,6 @@ public class GuiListener implements Listener {
 
         if (baseGuiInstance == null && !(holder instanceof ConfirmationGUICallbackHolder)) {
             return;
-        }
-
-        SoundConfig soundToPlay = null;
-        if (itemFullConfig != null && itemFullConfig.clickSound != null) {
-            soundToPlay = itemFullConfig.clickSound;
-        } else if (currentGuiConfigFromBase != null && currentGuiConfigFromBase.defaultClickSound != null) {
-            soundToPlay = currentGuiConfigFromBase.defaultClickSound;
-        } else if (holder instanceof ConfirmationGUICallbackHolder) {
-            soundToPlay = new SoundConfig(Sound.UI_BUTTON_CLICK, 1f, 1f);
-        }
-
-        if (soundToPlay != null && soundToPlay.sound != null) {
-            player.playSound(player.getLocation(), soundToPlay.sound, soundToPlay.volume, soundToPlay.pitch);
         }
 
         String action = null;
@@ -180,6 +167,25 @@ public class GuiListener implements Listener {
 
         if (pdcContext != null) {
             action = pdcContext.getItemPersistentData(clickedItem, BaseGUI.ITEM_ACTION_KEY);
+        }
+
+        // Son du clic : celui de l'objet (click-sound), sinon celui du menu (default-click-sound), sinon celui de la charte
+        // pour cette action (sons.navigation). Un décor (action NONE) ne fait aucun bruit ; les actions dont le résultat
+        // peut échouer (téléportation, achat, suppression) jouent le leur une fois le résultat connu.
+        SoundConfig soundToPlay = null;
+        if (itemFullConfig != null && itemFullConfig.clickSound != null) {
+            soundToPlay = itemFullConfig.clickSound;
+        } else if (currentGuiConfigFromBase != null && currentGuiConfigFromBase.defaultClickSound != null) {
+            soundToPlay = currentGuiConfigFromBase.defaultClickSound;
+        }
+        if (action != null && !action.equalsIgnoreCase("NONE")) {
+            if (soundToPlay != null) {
+                if (soundToPlay.sound != null) {
+                    player.playSound(player.getLocation(), soundToPlay.sound, soundToPlay.volume, soundToPlay.pitch);
+                }
+            } else if (clickSoundCategory(action, event.getClick()) != null) {
+                plugin.getConfigManager().play(player, clickSoundCategory(action, event.getClick()));
+            }
         }
 
         if (action == null || action.equalsIgnoreCase("NONE")) {
@@ -287,6 +293,31 @@ public class GuiListener implements Listener {
                 break;
             default:
                 break;
+        }
+    }
+
+    /** Catégorie de la charte jouée au clic d'une action, ou null quand le résultat joue son propre son. */
+    private static String clickSoundCategory(String action, ClickType click) {
+        switch (action.toUpperCase()) {
+            case "PREVIOUS_PAGE":
+            case "NEXT_PAGE":
+            case "BACK":
+            case "BACK_TO_MAIN_WARPS_GUI":
+            case "BACK_FROM_CONFIRM_TO_PREVIOUS":
+            case "CLOSE_GUI":
+            case "OPEN_PLAYER_WARPS":
+            case "COMMAND":
+            case "DELETE_WARP_CONFIRM":
+            case "MANAGE_WARP_FEATURE":
+            case "EDIT_WARP_ICON":
+            case "EDIT_WARP_NAME":
+            case "EDIT_WARP_DESCRIPTION":
+                return "navigation";
+            case "TELEPORT_TO_WARP":
+                // clic droit : menu de gestion ; clic gauche : la téléportation joue son son
+                return click == ClickType.RIGHT ? "navigation" : null;
+            default:
+                return null;
         }
     }
 
@@ -399,22 +430,26 @@ public class GuiListener implements Listener {
         ConfigManager cfgMgr = plugin.getConfigManager();
         if (ownerUUID == null || warpName == null) {
             ChatUtils.sendMessage(player, cfgMgr.msgGenericError);
+            cfgMgr.play(player, "refus");
             return;
         }
         SuperiorPlayer ssbOwner = SuperiorSkyblockAPI.getPlayers().getSuperiorPlayer(ownerUUID);
         if (ssbOwner == null || ssbOwner.getIsland() == null) {
             ChatUtils.sendMessage(player, cfgMgr.msgIslandNotFound);
+            cfgMgr.play(player, "refus");
             return;
         }
         Island island = ssbOwner.getIsland();
         IslandWarp targetWarp = island.getWarp(warpName);
         if (targetWarp == null) {
             ChatUtils.sendMessage(player, cfgMgr.msgWarpNotFound.replace("%warp_name%", warpName));
+            cfgMgr.play(player, "refus");
             return;
         }
 
         if (targetWarp.hasPrivateFlag() && !player.getUniqueId().equals(ownerUUID) && !player.hasPermission("superior.admin.bypass")) {
             ChatUtils.sendMessage(player, "&cCe warp est privé.");
+            cfgMgr.play(player, "refus");
             return;
         }
 
@@ -422,10 +457,12 @@ public class GuiListener implements Listener {
         if (sPlayer != null) {
             if (island.isLocked() && !island.isMember(sPlayer) && !player.hasPermission("superior.admin.bypass")) {
                 ChatUtils.sendMessage(player, "&cCette île est verrouillée.");
+                cfgMgr.play(player, "refus");
                 return;
             }
             if (island.isBanned(sPlayer) && !player.hasPermission("superior.admin.bypass")) {
                 ChatUtils.sendMessage(player, "&cVous êtes banni de cette île.");
+                cfgMgr.play(player, "refus");
                 return;
             }
         }
@@ -444,11 +481,13 @@ public class GuiListener implements Listener {
                     public void run() {
                         if (player.isOnline() && sPlayer.asPlayer().isOnline()) {
                             plugin.warpTo(sPlayer, island, targetWarp);
+                            cfgMgr.play(player, "teleportation");
                         }
                     }
                 }.runTaskLater(plugin, warmupMillis / 50);
             } else {
                 plugin.warpTo(sPlayer, island, targetWarp);
+                cfgMgr.play(player, "teleportation");
                 player.closeInventory();
             }
         }
@@ -458,6 +497,7 @@ public class GuiListener implements Listener {
         ConfigManager cfgMgr = plugin.getConfigManager();
         if (!cfgMgr.featuredEnabled) {
             ChatUtils.sendMessage(player, "&cLa mise en avant est désactivée.");
+            cfgMgr.play(player, "refus");
             return;
         }
 
@@ -466,12 +506,14 @@ public class GuiListener implements Listener {
 
         if (ownerUUIDString == null || warpName == null) {
             ChatUtils.sendMessage(player, cfgMgr.msgGenericError);
+            cfgMgr.play(player, "refus");
             return;
         }
         UUID ownerUUID = UUID.fromString(ownerUUIDString);
 
         if (!player.getUniqueId().equals(ownerUUID) && !player.hasPermission("shssbwarpsgui.admin.featureothers")) {
             ChatUtils.sendMessage(player, cfgMgr.msgNoPermissionFeature);
+            cfgMgr.play(player, "refus");
             return;
         }
 
@@ -560,6 +602,7 @@ public class GuiListener implements Listener {
 
         if (ownerUUIDString == null || warpName == null) {
             ChatUtils.sendMessage(player, cfgMgr.msgGenericError);
+            cfgMgr.play(player, "refus");
             if (previousGuiToList != null) previousGuiToList.open();
             else player.closeInventory();
             return;
@@ -585,6 +628,7 @@ public class GuiListener implements Listener {
         if (isFeaturing) {
             if (currentEntry != null && !currentEntry.isExpired()) {
                 ChatUtils.sendMessage(player, parsePlaceholdersForPlayer(cfgMgr.msgAlreadyFeatured, player, placeholders));
+                cfgMgr.play(player, "refus");
                 if (previousGuiToList != null) previousGuiToList.open();
                 else player.closeInventory();
                 return;
@@ -592,12 +636,14 @@ public class GuiListener implements Listener {
             if (cfgMgr.featuredCost > 0) {
                 if (!plugin.getVaultHook().hasEnough(player, cfgMgr.featuredCost)) {
                     ChatUtils.sendMessage(player, parsePlaceholdersForPlayer(cfgMgr.msgNotEnoughMoney, player, placeholders));
+                    cfgMgr.play(player, "refus");
                     if (previousGuiToList != null) previousGuiToList.open();
                     else player.closeInventory();
                     return;
                 }
                 if (!plugin.getVaultHook().withdraw(player, cfgMgr.featuredCost)) {
                     ChatUtils.sendMessage(player, "&cUne erreur est survenue lors du prélèvement.");
+                    cfgMgr.play(player, "refus");
                     if (previousGuiToList != null) previousGuiToList.open();
                     else player.closeInventory();
                     return;
@@ -605,15 +651,18 @@ public class GuiListener implements Listener {
             }
             fwm.addFeaturedWarp(ownerUUID, warpName);
             ChatUtils.sendMessage(player, parsePlaceholdersForPlayer(cfgMgr.msgFeaturedSuccess, player, placeholders));
+            cfgMgr.play(player, "validation");
         } else { // Unfeaturing
             if (currentEntry == null || currentEntry.isExpired()) {
                 ChatUtils.sendMessage(player, parsePlaceholdersForPlayer(cfgMgr.msgNotFeatured, player, placeholders));
+                cfgMgr.play(player, "refus");
                 if (previousGuiToList != null) previousGuiToList.open();
                 else player.closeInventory();
                 return;
             }
             fwm.removeFeaturedWarp(ownerUUID, warpName);
             ChatUtils.sendMessage(player, parsePlaceholdersForPlayer(cfgMgr.msgFeaturedRemoved, player, placeholders));
+            cfgMgr.play(player, "validation");
         }
 
         if (previousGuiToList != null) {
