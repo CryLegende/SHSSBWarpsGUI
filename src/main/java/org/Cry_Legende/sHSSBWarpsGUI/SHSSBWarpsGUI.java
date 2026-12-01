@@ -24,12 +24,16 @@ import org.Cry_Legende.sHSSBWarpsGUI.network.WarpDatabase;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.PlayerChatInput;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
@@ -38,8 +42,13 @@ import java.util.logging.Level;
 
 public class SHSSBWarpsGUI extends JavaPlugin {
 
+    /** Sections de config.yml dont les clés sont les objets des menus : les exemples du jar n'y sont jamais ajoutés. */
+    private static final String[] CONFIG_CONTENTS = {"main-gui.items", "player-warps-gui.items", "manage-warp-gui.items"};
+
     private static SHSSBWarpsGUI instance;
     private ConfigManager configManager;
+    // config.yml, avec les réglages du jar en valeurs par défaut
+    private volatile YamlConfiguration config;
     // Textes de messages.yml, avec les défauts du jar
     private volatile YamlConfiguration texts;
     private WarpManager warpManager;
@@ -70,7 +79,12 @@ public class SHSSBWarpsGUI extends JavaPlugin {
 
         // Initialisation des managers et services
         this.configManager = new ConfigManager(this);
-        saveDefaultConfig();
+        try {
+            config = loadConfigFile();
+        } catch (IOException | InvalidConfigurationException e) {
+            getLogger().warning("config.yml illisible, réglages du jar utilisés : " + e.getMessage());
+            config = jarConfig();
+        }
         // Crée messages.yml au premier démarrage, avec les textes des anciennes sections de config.yml
         Messages.prepare(this);
         try {
@@ -186,14 +200,16 @@ public class SHSSBWarpsGUI extends JavaPlugin {
      */
     public void reload() throws ReloadException {
         String file = "config.yml";
+        YamlConfiguration loadedConfig;
         YamlConfiguration loaded;
         try {
-            new YamlConfiguration().load(new File(getDataFolder(), file));
+            loadedConfig = loadConfigFile();
             file = "messages.yml";
             loaded = Messages.load(this);
         } catch (IOException | InvalidConfigurationException e) {
             throw new ReloadException(file, e);
         }
+        config = loadedConfig;
         texts = loaded;
         configManager.loadConfigs();
         if (dialogBlindness != null) {
@@ -230,6 +246,33 @@ public class SHSSBWarpsGUI extends JavaPlugin {
     /** Textes de messages.yml (les défauts du jar complètent les clés absentes). */
     public YamlConfiguration getTexts() {
         return texts;
+    }
+
+    /**
+     * config.yml lu par {@link FichierConfig} : les options nouvelles du jar y sont ajoutées (jamais les objets
+     * d'exemple des menus), et le fichier du jar sert de valeurs par défaut.
+     */
+    @Override
+    public FileConfiguration getConfig() {
+        YamlConfiguration current = config;
+        return current != null ? current : super.getConfig();
+    }
+
+    private YamlConfiguration loadConfigFile() throws IOException, InvalidConfigurationException {
+        return FichierConfig.charger(this, "config.yml", CONFIG_CONTENTS);
+    }
+
+    /** Réglages du jar seuls, quand config.yml est illisible au démarrage. */
+    private YamlConfiguration jarConfig() {
+        YamlConfiguration yaml = new YamlConfiguration();
+        try (InputStream in = getResource("config.yml")) {
+            if (in != null) {
+                yaml.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8)));
+            }
+        } catch (IOException ignored) {
+            // config vide : chaque lecture prend la valeur par défaut du code
+        }
+        return yaml;
     }
 
     /**

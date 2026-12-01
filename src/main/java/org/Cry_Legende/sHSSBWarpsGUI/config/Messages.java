@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHSSBWarpsGUI.config;
 
+import org.Cry_Legende.sHSSBWarpsGUI.FichierConfig;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -81,12 +82,12 @@ public final class Messages {
         return changed;
     }
 
-    /** Lit messages.yml ; lève l'erreur YAML telle quelle pour que l'appelant garde l'ancien état. */
+    /**
+     * Lit messages.yml (les textes nouveaux du jar y sont ajoutés) ; lève l'erreur YAML telle quelle pour que
+     * l'appelant garde l'ancien état.
+     */
     public static YamlConfiguration load(JavaPlugin plugin) throws IOException, InvalidConfigurationException {
-        YamlConfiguration yaml = new YamlConfiguration();
-        yaml.load(new File(plugin.getDataFolder(), "messages.yml"));
-        yaml.setDefaults(jarDefaults(plugin));
-        return yaml;
+        return FichierConfig.charger(plugin, "messages.yml");
     }
 
     /** Textes du jar seuls, quand messages.yml est illisible au démarrage. */

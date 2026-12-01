@@ -1,8 +1,7 @@
 package org.Cry_Legende.sHSSBWarpsGUI.config;
 
+import org.Cry_Legende.sHSSBWarpsGUI.NomsJeu;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Registry;
 import org.bukkit.Sound;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -11,7 +10,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
@@ -78,18 +76,50 @@ public class ConfigManager {
     public String itemCancelNameFeatureConfirmGui;
     public List<String> itemCancelLoreFeatureConfirmGui;
 
+    // Ligne des favoris en haut du menu principal
+    public List<Integer> favoriteSlots;
+    public List<Integer> favoriteSeparatorSlots;
+
+    // Menus de confirmation (mise en avant, suppression sans dialogue)
+    public int confirmGuiSize;
+    public int confirmGuiConfirmSlot;
+    public int confirmGuiCancelSlot;
+    public String confirmGuiFillerMaterial;
+    public String confirmGuiFeatureCancelMaterial;
+    public String confirmGuiDeleteConfirmMaterial;
+    public String confirmGuiDeleteCancelMaterial;
+
+    // Mots de formatDuration (statique : appelé sans instance)
+    private static volatile String wordPermanent = "Permanent";
+    private static volatile String wordExpired = "Expiré";
+    private static volatile String wordDay = "jour";
+    private static volatile String wordDays = "jours";
+
 
     public ConfigManager(SHSSBWarpsGUI plugin) {
         this.plugin = plugin;
     }
 
     public void loadConfigs() {
-        plugin.saveDefaultConfig();
-        plugin.reloadConfig();
         config = plugin.getConfig();
         loadSons();
         // Les textes sont dans messages.yml, aux mêmes chemins que l'ancien config.yml
         FileConfiguration texts = plugin.getTexts();
+        wordPermanent = text("placeholders.duration-permanent");
+        wordExpired = text("placeholders.duration-expired");
+        wordDay = text("placeholders.day");
+        wordDays = text("placeholders.days");
+
+        favoriteSlots = parseSlots(config.getStringList("favorites.slots"));
+        favoriteSeparatorSlots = parseSlots(config.getStringList("favorites.separator-slots"));
+
+        confirmGuiSize = config.getInt("confirmation-gui.size");
+        confirmGuiConfirmSlot = config.getInt("confirmation-gui.confirm-slot");
+        confirmGuiCancelSlot = config.getInt("confirmation-gui.cancel-slot");
+        confirmGuiFillerMaterial = config.getString("confirmation-gui.filler-material");
+        confirmGuiFeatureCancelMaterial = config.getString("confirmation-gui.feature-cancel-material");
+        confirmGuiDeleteConfirmMaterial = config.getString("confirmation-gui.delete-confirm-material");
+        confirmGuiDeleteCancelMaterial = config.getString("confirmation-gui.delete-cancel-material");
 
         // Chargement de la configuration pour le compteur de visites
         ConfigurationSection visitCounterSection = config.getConfigurationSection("visit-counter");
@@ -266,6 +296,23 @@ public class ConfigManager {
         }
     }
 
+    /** Texte de messages.yml ; une clé absente du fichier du serveur prend le texte du jar. */
+    public String text(String path) {
+        String value = plugin.getTexts().getString(path);
+        return value == null ? "" : value;
+    }
+
+    /** Lignes de messages.yml ; une clé absente du fichier du serveur prend les lignes du jar. */
+    public List<String> textList(String path) {
+        return plugin.getTexts().getStringList(path);
+    }
+
+    /** Objet du jeu écrit en config ({@code minecraft:x}, {@code x} ou ancien nom en capitales), ou {@code fallback}. */
+    public org.bukkit.Material material(String name, org.bukkit.Material fallback) {
+        org.bukkit.Material material = NomsJeu.materiau(name, plugin.getLogger(), "config.yml");
+        return material != null ? material : fallback;
+    }
+
     public GuiConfig getManageWarpGuiConfig() {
         if (this.manageWarpGuiConfig == null) {
             plugin.getLogger().warning("manageWarpGuiConfig était null, tentative de rechargement ad-hoc.");
@@ -403,20 +450,11 @@ public class ConfigManager {
     }
 
     /**
-     * Son lu en config : ancien nom (ENTITY_PLAYER_LEVELUP) ou clé (minecraft:entity.player.levelup).
+     * Son lu en config : ancien nom (ENTITY_PLAYER_LEVELUP) ou clé (minecraft:entity.player.levelup). Un nom
+     * inconnu rend null (l'appelant prévient dans la console).
      */
     private static Sound sound(String raw) {
-        if (raw == null || raw.isBlank()) return null;
-        String s = raw.trim();
-        if (s.indexOf(':') >= 0 || s.indexOf('.') >= 0) {
-            NamespacedKey key = NamespacedKey.fromString(s.toLowerCase(Locale.ROOT));
-            return key == null ? null : Registry.SOUND_EVENT.get(key);
-        }
-        try {
-            return (Sound) Sound.class.getField(s.toUpperCase(Locale.ROOT)).get(null);
-        } catch (ReflectiveOperationException | ClassCastException e) {
-            return null;
-        }
+        return NomsJeu.son(raw, null, null);
     }
 
     private List<Integer> getDefaultSlotsForGui(String guiBasePath, int guiSize) {
@@ -509,8 +547,8 @@ public class ConfigManager {
     }
 
     public static String formatDuration(long millis, String formatTemplate) {
-        if (millis >= Long.MAX_VALUE / 2) return "Permanent";
-        if (millis <= 0) return "Expiré";
+        if (millis >= Long.MAX_VALUE / 2) return wordPermanent;
+        if (millis <= 0) return wordExpired;
 
         long days = TimeUnit.MILLISECONDS.toDays(millis);
         millis -= TimeUnit.DAYS.toMillis(days);
@@ -526,7 +564,7 @@ public class ConfigManager {
             .replace("%m%", String.valueOf(minutes))
             .replace("%s%", String.valueOf(seconds));
 
-        if (formatTemplate.contains("%j")) result = result.replace("%j", days == 1 ? "jour" : "jours");
+        if (formatTemplate.contains("%j")) result = result.replace("%j", days == 1 ? wordDay : wordDays);
 
         return result.trim();
     }

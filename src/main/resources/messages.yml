@@ -31,6 +31,39 @@ messages:
   featured-line: "&8• &e{warp} &7de &f{owner} &8(&7{expiry}&8)"
   featured-empty: "&7&l« &e&lSH &8&l» &7Aucun warp n'est mis en avant."
   featured-permanent: "permanent"
+  # Favoris, téléportation et mise en avant depuis les menus
+  favorite-self: "&cVous ne pouvez pas vous ajouter vous-même en favori."
+  no-accessible-warps: "&cCe joueur n'a pas de warps accessibles."
+  warp-private: "&cCe warp est privé."
+  island-locked: "&cCette île est verrouillée."
+  island-banned: "&cVous êtes banni de cette île."
+  featured-disabled: "&cLa mise en avant est désactivée."
+  feature-button-error: "&cErreur de configuration pour le bouton de mise en avant."
+  withdraw-error: "&cUne erreur est survenue lors du prélèvement."
+  # Ouverture des menus
+  menu-config-missing: "&cErreur critique: Configuration du menu introuvable. Contactez un admin."
+  menu-open-failed: "&cErreur: Impossible d'ouvrir le menu."
+  player-warps-config-missing: "&cErreur: Configuration du menu introuvable."
+  no-more-accessible-warps: "&eCe joueur n'a plus de warps accessibles."
+  island-no-longer-accessible: "&cL'île de ce joueur n'est plus accessible."
+  no-warps-available: "&cAucun warp n'est disponible pour le moment."
+  player-no-island: "&cCe joueur n'a pas d'île."
+  # /is warps, /is warp et /is editwarp (%player% pseudo tapé, %option% option tapée, %new_name% nom tapé)
+  player-never-played: "&cLe joueur '%player%' n'a jamais joué sur le serveur."
+  no-warps-on-island: "&cVous n'avez aucun warp sur votre île."
+  editwarp-usage: "&cUsage: /is editwarp <warp> <option> [valeurs...]"
+  editwarp-rename-usage: "&cUsage: /is editwarp %warp_name% rename <nouveauNom>"
+  editwarp-unknown-option: "&cOption '%option%' inconnue. Options valides: confirmicon, rename."
+  icon-empty-hand: "&cVous devez tenir un item dans votre main pour définir l'icône."
+  rename-invalid: "&cLe nouveau nom du warp est invalide ou trop long (max %max_length% caractères visibles)."
+  rename-exists: "&cUn warp nommé '&e%new_name%&c' existe déjà sur votre île."
+  # Saisie dans le chat : nom et description d'un warp (%line% ligne refusée, %count% lignes déjà saisies)
+  chat-rename-invalid: "&cLe nom du warp est invalide ou trop long (max %max_length% caractères visibles). Réessayez ou tapez 'annuler'."
+  chat-rename-exists: "&cUn warp nommé '&e%new_name%&c' existe déjà sur votre île. Réessayez ou tapez 'annuler'."
+  chat-desc-cleared: "&eDescription (lore) effacée. Tapez une nouvelle ligne, 'fin' pour sauvegarder, ou 'annuler'."
+  # ajouté à la fin de max-lore-lines-reached quand une ligne est refusée
+  chat-desc-line-ignored: " Ligne ignorée: '&f%line%&c'."
+  chat-desc-lines-added: "&aLigne(s) ajoutée(s). Total: %count%/%max_lines%. Tapez la ligne suivante, '//' pour un saut de ligne, 'clear', 'fin', ou 'annuler'."
 
 # Gestion d'un warp (menu de gestion et commandes)
 manage-warp-messages:
@@ -40,6 +73,13 @@ manage-warp-messages:
   location-set: "&7&l« &a&lSH &8&l» &7La position du warp &e%warp_name% &7a été définie à votre emplacement actuel."
   privacy-set: "&7&l« &a&lSH &8&l» &7La visibilité du warp &e%warp_name% &7est maintenant: %status%&7."
   deleted: "&7&l« &c&lSH &8&l» &7Le warp &c%warp_name% &7a été supprimé avec succès."
+  location-outside-island: "&cVous devez vous trouver sur l'île du warp pour déplacer son emplacement."
+  open-error: "&cErreur critique lors de l'ouverture du menu de gestion de warp."
+  # titre du menu vide ouvert à la place
+  open-error-title: "&cErreur Config"
+  warp-mismatch: "&cErreur : Incohérence de warp pour l'action de gestion."
+  delete-mismatch: "&cErreur lors de la confirmation de suppression (incohérence de nom)."
+  unknown-action: "&cAction de gestion inconnue : %action%"
 
 # Favoris
 favorites:
@@ -71,6 +111,52 @@ feature-confirmation-gui-texts:
     - ""
     - "&8ᴀᴜᴄᴜɴ ᴄʜᴀɴɢᴇᴍᴇɴᴛ ɴᴇ ѕᴇʀᴀ ᴀᴘᴘʟɪǫᴜᴇ."
     - ""
+
+# Menu de confirmation de la suppression d'un warp (clients sans dialogue ; disposition dans config.yml,
+# section confirmation-gui)
+delete-confirmation-gui-texts:
+  title: "&4&lSupprimer '&c%warp_name%&4&l' ?"
+  confirm-button:
+    name: "&c&lOui, Supprimer"
+    lore:
+    - "&4Cette action est irréversible!"
+    - "&7Le warp &c%warp_name%&7 sera effacé."
+  cancel-button:
+    name: "&a&lNon, Annuler"
+    lore:
+    - "&7Retourner au menu de gestion."
+
+# Valeurs insérées dans les placeholders des menus et des messages
+placeholders:
+  # %owner_name% et %target_player_name% quand le pseudo du joueur est introuvable
+  unknown-player: "Inconnu"
+  # %feature_expiry_date% d'un warp qui n'est pas en avant, dans les menus
+  never: "Jamais"
+  # %feature_expiry_date% d'un warp qui n'est pas en avant, dans les messages ; %world% d'un monde introuvable
+  not-available: "N/A"
+  # %island_rating_formatted% et %island_level_formatted% d'une île introuvable
+  island-not-available: "&cN/A"
+  # %online_status%
+  online: "&aEn Ligne"
+  offline: "&cHors Ligne"
+  # %warp_description_line_1% d'un warp sans description
+  no-description: "&7Aucune description."
+  # %warp_status_text%
+  make-public: "&aRendre Public"
+  make-private: "&cRendre Privé"
+  # %warp_current_status% et %status%
+  status-private: "&cPrivé"
+  status-public: "&aPublic"
+  # %feature_status_text%
+  feature-remove: "&cRetirer Mise en Avant"
+  feature-add: "&6Mettre en Avant"
+  # durées (%duration%, %feature_duration_formatted%) : sans fin, échue, mot %j de duration-format
+  duration-permanent: "Permanent"
+  duration-expired: "Expiré"
+  day: "jour"
+  days: "jours"
+  # nom de l'icône donnée à un warp qui n'en avait pas, quand on écrit sa description
+  default-icon-name: "&fWarp: &b%warp_name%"
 
 # Fenêtres de saisie natives (clients 1.21.6 et plus) : renommer un warp, modifier sa description, confirmer sa
 # suppression. Les réglages (actif, délais, tailles) sont dans config.yml, section dialogues.

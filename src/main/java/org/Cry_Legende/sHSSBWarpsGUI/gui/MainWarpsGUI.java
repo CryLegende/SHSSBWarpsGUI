@@ -76,21 +76,20 @@ public class MainWarpsGUI extends BaseGUI {
         ItemConfig separatorCfg = plugin.getConfigManager().favoriteSeparatorConfig;
         ItemStack separator = buildItemFromConfig(separatorCfg, viewer, null);
 
-        int[] glassSlots = {0, 1, 7, 8};
-        for (int slot : glassSlots) {
-            inventory.setItem(slot, separator);
+        for (int slot : plugin.getConfigManager().favoriteSeparatorSlots) {
+            if (slot >= 0 && slot < inventory.getSize()) inventory.setItem(slot, separator);
         }
 
         List<WarpManager.PlayerWarpData> allData = (List<WarpManager.PlayerWarpData>) itemsToDisplay;
+        List<Integer> favSlots = plugin.getConfigManager().favoriteSlots;
         List<WarpManager.PlayerWarpData> favoriteWarpsData = allData.stream()
             .filter(d -> favorites.contains(d.getOwner().getUniqueId()))
-            .limit(5)
+            .limit(favSlots.size())
             .collect(Collectors.toList());
 
-        int[] favSlots = {2, 3, 4, 5, 6};
-
         for (int i = 0; i < favoriteWarpsData.size(); i++) {
-            if (i >= favSlots.length) break;
+            if (i >= favSlots.size()) break;
+            if (favSlots.get(i) < 0 || favSlots.get(i) >= inventory.getSize()) continue;
 
             WarpManager.PlayerWarpData data = favoriteWarpsData.get(i);
             OfflinePlayer owner = data.getOwner();
@@ -99,7 +98,7 @@ public class MainWarpsGUI extends BaseGUI {
             ItemConfig templateToUse = isFeatured ? guiConfig.featuredDynamicItemTemplate : guiConfig.dynamicItemTemplate;
 
             ItemStack headItem = createDynamicItem(data, owner, templateToUse);
-            inventory.setItem(favSlots[i], headItem);
+            inventory.setItem(favSlots.get(i), headItem);
         }
     }
 
@@ -114,9 +113,9 @@ public class MainWarpsGUI extends BaseGUI {
         customPlaceholders.put("%player_name%", ownerName != null ? ownerName : placeholderContext.getUniqueId().toString().substring(0, 8));
         customPlaceholders.put("%warp_count%", String.valueOf(playerData.getWarps().size()));
 
-        String onlineStatus = "&cHors Ligne";
+        String onlineStatus = plugin.getConfigManager().text("placeholders.offline");
         if (playerData.isOnline() && plugin.isVisibleOnline(viewer, playerData.getOwner().getUniqueId())) {
-            onlineStatus = "&aEn Ligne";
+            onlineStatus = plugin.getConfigManager().text("placeholders.online");
         }
         customPlaceholders.put("%online_status%", onlineStatus);
 

@@ -42,7 +42,7 @@ public class PlayerSpecificWarpsGUI extends BaseGUI {
     protected void createAndFillInventory() {
         if (guiConfig == null) {
             plugin.getLogger().severe("GuiConfig est null pour " + this.getClass().getSimpleName() + ". GUI non ouvert.");
-            ChatUtils.sendMessage(viewer, "&cErreur: Configuration du menu introuvable.");
+            ChatUtils.sendMessage(viewer, plugin.getConfigManager().text("messages.player-warps-config-missing"));
             return;
         }
 
@@ -50,7 +50,7 @@ public class PlayerSpecificWarpsGUI extends BaseGUI {
         Island island = (ssbOwner != null) ? ssbOwner.getIsland() : null;
 
         Map<String, String> customPlaceholders = new HashMap<>();
-        customPlaceholders.put("%target_player_name%", PlayerNames.of(warpOwnerOffline, "Inconnu"));
+        customPlaceholders.put("%target_player_name%", PlayerNames.of(warpOwnerOffline, plugin.getConfigManager().text("placeholders.unknown-player")));
 
         if (island != null) {
             customPlaceholders.put("%island_rating_formatted%", String.format("%.1f ★", island.getTotalRating()));
@@ -69,8 +69,8 @@ public class PlayerSpecificWarpsGUI extends BaseGUI {
             customPlaceholders.put("%island_members_max%", String.valueOf(members.size()));
 
         } else {
-            customPlaceholders.put("%island_rating_formatted%", "&cN/A");
-            customPlaceholders.put("%island_level_formatted%", "&cN/A");
+            customPlaceholders.put("%island_rating_formatted%", plugin.getConfigManager().text("placeholders.island-not-available"));
+            customPlaceholders.put("%island_level_formatted%", plugin.getConfigManager().text("placeholders.island-not-available"));
             customPlaceholders.put("%island_members_online%", "0");
             customPlaceholders.put("%island_members_max%", "0");
         }
@@ -112,12 +112,12 @@ public class PlayerSpecificWarpsGUI extends BaseGUI {
 
         Map<String, String> customPlaceholders = new HashMap<>();
         customPlaceholders.put("%warp_name%", warp.getName());
-        customPlaceholders.put("%owner_name%", PlayerNames.of(warpOwnerOffline, "Inconnu"));
+        customPlaceholders.put("%owner_name%", PlayerNames.of(warpOwnerOffline, cfgMgr.text("placeholders.unknown-player")));
         Location loc = warp.getLocation();
         customPlaceholders.put("%warp_x%", String.valueOf(loc.getBlockX()));
         customPlaceholders.put("%warp_y%", String.valueOf(loc.getBlockY()));
         customPlaceholders.put("%warp_z%", String.valueOf(loc.getBlockZ()));
-        customPlaceholders.put("%world%", loc.getWorld() != null ? loc.getWorld().getName() : "N/A");
+        customPlaceholders.put("%world%", loc.getWorld() != null ? loc.getWorld().getName() : cfgMgr.text("placeholders.not-available"));
 
         int visitCount = plugin.getWarpVisitManager().getVisitCount(warpOwnerOffline.getUniqueId(), warp.getName());
         customPlaceholders.put("%warp_visit_count%", String.valueOf(visitCount));
@@ -136,7 +136,7 @@ public class PlayerSpecificWarpsGUI extends BaseGUI {
                 i < warpDescriptionLines.size() ? ChatUtils.color(warpDescriptionLines.get(i)) : "");
         }
         if (warpDescriptionLines.isEmpty()) {
-            customPlaceholders.put("%warp_description_line_1%", ChatUtils.color("&7Aucune description."));
+            customPlaceholders.put("%warp_description_line_1%", ChatUtils.color(cfgMgr.text("placeholders.no-description")));
         }
 
         if (isThisWarpFeatured) {
@@ -225,7 +225,7 @@ public class PlayerSpecificWarpsGUI extends BaseGUI {
             }
 
             if (this.itemsToDisplay.isEmpty()) {
-                ChatUtils.sendMessage(viewer, "&eCe joueur n'a plus de warps accessibles.");
+                ChatUtils.sendMessage(viewer, plugin.getConfigManager().text("messages.no-more-accessible-warps"));
                 if (previousGui != null) {
                     previousGui.open();
                 } else {
@@ -236,7 +236,7 @@ public class PlayerSpecificWarpsGUI extends BaseGUI {
                 this.open();
             }
         } else {
-            ChatUtils.sendMessage(viewer, "&cL'île de ce joueur n'est plus accessible.");
+            ChatUtils.sendMessage(viewer, plugin.getConfigManager().text("messages.island-no-longer-accessible"));
             if (previousGui != null) {
                 previousGui.open();
             } else {

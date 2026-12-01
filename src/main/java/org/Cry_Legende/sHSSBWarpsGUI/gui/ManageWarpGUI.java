@@ -51,13 +51,13 @@ public class ManageWarpGUI extends BaseGUI {
     protected void createAndFillInventory() {
         if (guiConfig == null) {
             plugin.getLogger().severe("GuiConfig est null pour ManageWarpGUI. Impossible de créer l'inventaire.");
-            ChatUtils.sendMessage(viewer, "&cErreur critique lors de l'ouverture du menu de gestion de warp.");
-            inventory = Bukkit.createInventory(this, 27, ChatUtils.color("&cErreur Config")); // Fallback inventory
+            ChatUtils.sendMessage(viewer, plugin.getConfigManager().text("manage-warp-messages.open-error"));
+            inventory = Bukkit.createInventory(this, 27, ChatUtils.color(plugin.getConfigManager().text("manage-warp-messages.open-error-title"))); // Fallback inventory
             return;
         }
         Map<String, String> titlePlaceholders = new HashMap<>();
         titlePlaceholders.put("%warp_name%", warpToManage.getName());
-        titlePlaceholders.put("%owner_name%", PlayerNames.of(warpOwner, "Inconnu"));
+        titlePlaceholders.put("%owner_name%", PlayerNames.of(warpOwner, plugin.getConfigManager().text("placeholders.unknown-player")));
 
         String title = parsePlaceholders(guiConfig.title, warpOwner, titlePlaceholders);
         inventory = Bukkit.createInventory(this, guiConfig.size, ChatUtils.color(title));
@@ -72,10 +72,14 @@ public class ManageWarpGUI extends BaseGUI {
 
                 // Logique spécifique pour les items dynamiques dans ManageWarpGUI
                 if ("TOGGLE_WARP_PRIVACY".equals(itemCfg.action)) {
-                    itemPlaceholders.put("%warp_status_text%", warpToManage.hasPrivateFlag() ? "&aRendre Public" : "&cRendre Privé");
-                    itemPlaceholders.put("%warp_current_status%", warpToManage.hasPrivateFlag() ? "&cPrivé" : "&aPublic");
+                    ConfigManager cfg = plugin.getConfigManager();
+                    itemPlaceholders.put("%warp_status_text%", warpToManage.hasPrivateFlag() ? cfg.text("placeholders.make-public") : cfg.text("placeholders.make-private"));
+                    itemPlaceholders.put("%warp_current_status%", warpToManage.hasPrivateFlag() ? cfg.text("placeholders.status-private") : cfg.text("placeholders.status-public"));
                     if ("%warp_status_material%".equalsIgnoreCase(itemCfg.materialString)) { // Si le matériau est un placeholder
-                        materialString = warpToManage.hasPrivateFlag() ? "REDSTONE_BLOCK" : "EMERALD_BLOCK"; // Déterminer le matériau réel
+                        // Déterminer le matériau réel
+                        materialString = warpToManage.hasPrivateFlag()
+                            ? plugin.getConfig().getString("manage-warp-gui.items.bouton_toggle_privacy_manage.material-private", "REDSTONE_BLOCK")
+                            : plugin.getConfig().getString("manage-warp-gui.items.bouton_toggle_privacy_manage.material-public", "EMERALD_BLOCK");
                     }
                 }
                 if ("MANAGE_WARP_FEATURE".equals(itemCfg.action)) {
@@ -83,12 +87,12 @@ public class ManageWarpGUI extends BaseGUI {
                     FeaturedWarpsManager.FeaturedWarpEntry featureEntry = fwm.getFeaturedEntry(warpOwner.getUniqueId(), warpToManage.getName());
                     boolean isFeatured = featureEntry != null && !featureEntry.isExpired();
 
-                    itemPlaceholders.put("%feature_status_text%", isFeatured ? "&cRetirer Mise en Avant" : "&6Mettre en Avant");
+                    itemPlaceholders.put("%feature_status_text%", isFeatured ? plugin.getConfigManager().text("placeholders.feature-remove") : plugin.getConfigManager().text("placeholders.feature-add"));
                     if (isFeatured && featureEntry != null) {
                         SimpleDateFormat sdf = new SimpleDateFormat(plugin.getConfigManager().featuredDateTimeFormat);
                         itemPlaceholders.put("%feature_expiry_date%", sdf.format(new Date(featureEntry.expiryTimestamp)));
                     } else {
-                        itemPlaceholders.put("%feature_expiry_date%", "Jamais");
+                        itemPlaceholders.put("%feature_expiry_date%", plugin.getConfigManager().text("placeholders.never"));
                     }
                     itemPlaceholders.put("%feature_cost%", String.format("%,.2f", plugin.getConfigManager().featuredCost));
                     String currency = plugin.getVaultHook().getEconomy() != null ? plugin.getVaultHook().getEconomy().currencyNamePlural() : "";
@@ -138,7 +142,7 @@ public class ManageWarpGUI extends BaseGUI {
     public void handleManageAction(Player player, String action, ItemStack clickedItem) {
         String warpNameFromPDC = getItemPersistentData(clickedItem, WARP_NAME_KEY); // Vérifier le warp concerné par l'item
         if (warpNameFromPDC == null || !warpNameFromPDC.equals(this.warpToManage.getName())) {
-            ChatUtils.sendMessage(player, "&cErreur : Incohérence de warp pour l'action de gestion.");
+            ChatUtils.sendMessage(player, plugin.getConfigManager().text("manage-warp-messages.warp-mismatch"));
             player.closeInventory();
             return;
         }
@@ -178,7 +182,7 @@ public class ManageWarpGUI extends BaseGUI {
             case "EDIT_WARP_LOCATION":
                 // Comme /is setwarp : l'emplacement doit rester dans l'île, sinon un warp public mènerait n'importe où
                 if (!island.isInsideRange(player.getLocation())) {
-                    ChatUtils.sendMessage(player, "&cVous devez vous trouver sur l'île du warp pour déplacer son emplacement.");
+                    ChatUtils.sendMessage(player, cfgMgr.text("manage-warp-messages.location-outside-island"));
                     cfgMgr.play(player, "refus");
                     break;
                 }
@@ -193,7 +197,7 @@ public class ManageWarpGUI extends BaseGUI {
                 boolean currentPrivateStatus = this.warpToManage.hasPrivateFlag();
                 this.warpToManage.setPrivateFlag(!currentPrivateStatus);
                 // SuperiorSkyblockAPI.getSuperiorSkyblock().getGrid().saveIsland(this.island);
-                String statusText = !currentPrivateStatus ? ChatUtils.color("&cPrivé") : ChatUtils.color("&aPublic");
+                String statusText = !currentPrivateStatus ? ChatUtils.color(cfgMgr.text("placeholders.status-private")) : ChatUtils.color(cfgMgr.text("placeholders.status-public"));
                 messageToSend = cfgMgr.msgWarpPrivacySet
                     .replace("%warp_name%", warpNameFromPDC)
                     .replace("%status%", statusText);
@@ -210,14 +214,14 @@ public class ManageWarpGUI extends BaseGUI {
             case "DO_DELETE_WARP": // Action réelle de suppression, appelée depuis le GUI de confirmation
                 String warpNameToDelete = getItemPersistentData(clickedItem, WARP_NAME_KEY); // Devrait être le même que this.warpToManage.getName()
                 if (warpNameToDelete == null || !warpNameToDelete.equals(this.warpToManage.getName())) {
-                    ChatUtils.sendMessage(player, "&cErreur lors de la confirmation de suppression (incohérence de nom).");
+                    ChatUtils.sendMessage(player, cfgMgr.text("manage-warp-messages.delete-mismatch"));
                     cfgMgr.play(player, "refus");
                     return;
                 }
                 deleteWarpAndReturn(player, warpNameToDelete);
                 break;
             default:
-                ChatUtils.sendMessage(player, "&cAction de gestion inconnue : " + action);
+                ChatUtils.sendMessage(player, cfgMgr.text("manage-warp-messages.unknown-action").replace("%action%", action));
                 break;
         }
     }
@@ -314,38 +318,38 @@ public class ManageWarpGUI extends BaseGUI {
     }
 
     private void openDeleteConfirmationInventory(Player player) {
-        // Le GUI de confirmation est simple et peut rester codé ici pour l'instant
-        // ou être rendu configurable si besoin (plus complexe)
+        // Disposition dans config.yml (confirmation-gui), textes dans messages.yml (delete-confirmation-gui-texts)
+        ConfigManager cfg = plugin.getConfigManager();
         Inventory confirmDeleteInv = Bukkit.createInventory(
             new GuiListener.ConfirmationGUICallbackHolder(this), // Le GUI actuel est le "previous" pour le confirm GUI
-            27,
-            ChatUtils.color("&4&lSupprimer '&c" + warpToManage.getName() + "&4&l' ?")
+            cfg.confirmGuiSize,
+            ChatUtils.color(cfg.text("delete-confirmation-gui-texts.title").replace("%warp_name%", warpToManage.getName()))
         );
 
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("%warp_name%", warpToManage.getName());
 
         // Bouton Oui (Confirmer suppression)
-        ItemConfig yesDeleteCfg = new ItemConfig("RED_WOOL", "&c&lOui, Supprimer",
-            List.of("&4Cette action est irréversible!", "&7Le warp &c%warp_name%&7 sera effacé."),
+        ItemConfig yesDeleteCfg = new ItemConfig(cfg.confirmGuiDeleteConfirmMaterial, cfg.text("delete-confirmation-gui-texts.confirm-button.name"),
+            cfg.textList("delete-confirmation-gui-texts.confirm-button.lore"),
             "DO_DELETE_WARP", null, 0, true, null,
             null);
         ItemStack yesDeleteItem = buildItemFromConfig(yesDeleteCfg, player, placeholders);
         setItemPersistentData(yesDeleteItem, WARP_NAME_KEY, warpToManage.getName()); // S'assurer que le nom du warp est sur le bouton
 
         // Bouton Non (Annuler)
-        ItemConfig noCancelCfg = new ItemConfig("GREEN_WOOL", "&a&lNon, Annuler",
-            List.of("&7Retourner au menu de gestion."),
+        ItemConfig noCancelCfg = new ItemConfig(cfg.confirmGuiDeleteCancelMaterial, cfg.text("delete-confirmation-gui-texts.cancel-button.name"),
+            cfg.textList("delete-confirmation-gui-texts.cancel-button.lore"),
             "BACK_FROM_CONFIRM_TO_PREVIOUS", null, 0, false, null,
             null);
         ItemStack noCancelItem = buildItemFromConfig(noCancelCfg, player, placeholders);
         // L'action BACK_FROM_CONFIRM_TO_PREVIOUS est gérée par GuiListener pour retourner à `this` (ManageWarpGUI)
 
-        confirmDeleteInv.setItem(11, yesDeleteItem);
-        confirmDeleteInv.setItem(15, noCancelItem);
+        confirmDeleteInv.setItem(cfg.confirmGuiConfirmSlot, yesDeleteItem);
+        confirmDeleteInv.setItem(cfg.confirmGuiCancelSlot, noCancelItem);
 
         // Remplissage
-        ItemStack filler = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
+        ItemStack filler = new ItemStack(cfg.material(cfg.confirmGuiFillerMaterial, Material.GRAY_STAINED_GLASS_PANE));
         ItemMeta fillerMeta = filler.getItemMeta();
         if (fillerMeta != null) {
             fillerMeta.setDisplayName(" ");

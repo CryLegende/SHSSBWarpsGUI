@@ -84,7 +84,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
     private void importFiles(CommandSender sender) {
         NetworkWarps network = plugin.getNetwork();
         if (network == null) {
-            ChatUtils.sendMessage(sender, plugin.getConfig().getString("reseau.messages.import-inactif", ""));
+            ChatUtils.sendMessage(sender, plugin.getConfig().getString("reseau.messages.import-inactif"));
         } else {
             network.importFiles(sender);
         }

@@ -118,11 +118,11 @@ public class PlayerChatInput implements Listener {
                         WarpRules.RenameCheck renameCheck = WarpRules.checkRename(plugin, island, actionInfo.warp, input);
 
                         if (renameCheck == WarpRules.RenameCheck.INVALID) {
-                            ChatUtils.sendMessage(player, "&cLe nom du warp est invalide ou trop long (max " + maxLength + " caractères visibles). Réessayez ou tapez 'annuler'.");
+                            ChatUtils.sendMessage(player, cfgMgr.text("messages.chat-rename-invalid").replace("%max_length%", String.valueOf(maxLength)));
                             return;
                         }
                         if (renameCheck == WarpRules.RenameCheck.EXISTS) {
-                            ChatUtils.sendMessage(player, "&cUn warp nommé '&e" + input + "&c' existe déjà sur votre île. Réessayez ou tapez 'annuler'.");
+                            ChatUtils.sendMessage(player, cfgMgr.text("messages.chat-rename-exists").replace("%new_name%", input));
                             return;
                         }
 
@@ -144,7 +144,7 @@ public class PlayerChatInput implements Listener {
                             pendingActions.remove(playerId);
                         } else if (input.equalsIgnoreCase("clear")) {
                             actionInfo.currentLoreInput.clear();
-                            ChatUtils.sendMessage(player, "&eDescription (lore) effacée. Tapez une nouvelle ligne, 'fin' pour sauvegarder, ou 'annuler'.");
+                            ChatUtils.sendMessage(player, cfgMgr.text("messages.chat-desc-cleared"));
                         } else {
                             if (actionInfo.currentLoreInput.size() >= maxLoreLines) {
                                 messageToSend = cfgMgr.msgMaxLoreLinesReached.replace("%max_lines%", String.valueOf(maxLoreLines));
@@ -163,12 +163,14 @@ public class PlayerChatInput implements Listener {
                                 } else {
                                     messageToSend = cfgMgr.msgMaxLoreLinesReached
                                         .replace("%max_lines%", String.valueOf(maxLoreLines))
-                                        + " Ligne ignorée: '&f" + line + "&c'.";
+                                        + cfgMgr.text("messages.chat-desc-line-ignored").replace("%line%", line);
                                     ChatUtils.sendMessage(player, messageToSend);
                                     break;
                                 }
                             }
-                            ChatUtils.sendMessage(player, "&aLigne(s) ajoutée(s). Total: " + actionInfo.currentLoreInput.size() + "/" + maxLoreLines + ". Tapez la ligne suivante, '//' pour un saut de ligne, 'clear', 'fin', ou 'annuler'.");
+                            ChatUtils.sendMessage(player, cfgMgr.text("messages.chat-desc-lines-added")
+                                .replace("%count%", String.valueOf(actionInfo.currentLoreInput.size()))
+                                .replace("%max_lines%", String.valueOf(maxLoreLines)));
                         }
                         break;
                 }

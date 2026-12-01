@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHSSBWarpsGUI.utils;
 
+import org.Cry_Legende.sHSSBWarpsGUI.NomsJeu;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
 import org.Cry_Legende.sHSSBWarpsGUI.hooks.SkinHeads;
 import org.bukkit.Material;
@@ -45,7 +46,7 @@ public class ItemStackBuilder {
     }
 
     public static ItemStackBuilder fromMaterial(String materialString) {
-        Material material = Material.getMaterial(materialString.toUpperCase());
+        Material material = NomsJeu.materiau(materialString, null, null);
         if (material == null) {
             SHSSBWarpsGUI.getInstance().getLogger().warning("Material invalide dans ItemStackBuilder: '" + materialString + "'. Utilisation de STONE par défaut.");
             material = Material.STONE;

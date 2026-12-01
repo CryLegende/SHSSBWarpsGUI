@@ -323,7 +323,7 @@ public class GuiListener implements Listener {
 
     private void handleFavoriteToggle(Player player, UUID targetUUID) {
         if (player.getUniqueId().equals(targetUUID)) {
-            ChatUtils.sendMessage(player, "&cVous ne pouvez pas vous ajouter vous-même en favori.");
+            ChatUtils.sendMessage(player, plugin.getConfigManager().text("messages.favorite-self"));
             return;
         }
 
@@ -413,7 +413,7 @@ public class GuiListener implements Listener {
         }
 
         if (warps.isEmpty()) {
-            ChatUtils.sendMessage(player, "&cCe joueur n'a pas de warps accessibles.");
+            ChatUtils.sendMessage(player, plugin.getConfigManager().text("messages.no-accessible-warps"));
             return;
         }
 
@@ -448,7 +448,7 @@ public class GuiListener implements Listener {
         }
 
         if (targetWarp.hasPrivateFlag() && !player.getUniqueId().equals(ownerUUID) && !player.hasPermission("superior.admin.bypass")) {
-            ChatUtils.sendMessage(player, "&cCe warp est privé.");
+            ChatUtils.sendMessage(player, cfgMgr.text("messages.warp-private"));
             cfgMgr.play(player, "refus");
             return;
         }
@@ -456,12 +456,12 @@ public class GuiListener implements Listener {
         SuperiorPlayer sPlayer = SuperiorSkyblockAPI.getPlayers().getSuperiorPlayer(player);
         if (sPlayer != null) {
             if (island.isLocked() && !island.isMember(sPlayer) && !player.hasPermission("superior.admin.bypass")) {
-                ChatUtils.sendMessage(player, "&cCette île est verrouillée.");
+                ChatUtils.sendMessage(player, cfgMgr.text("messages.island-locked"));
                 cfgMgr.play(player, "refus");
                 return;
             }
             if (island.isBanned(sPlayer) && !player.hasPermission("superior.admin.bypass")) {
-                ChatUtils.sendMessage(player, "&cVous êtes banni de cette île.");
+                ChatUtils.sendMessage(player, cfgMgr.text("messages.island-banned"));
                 cfgMgr.play(player, "refus");
                 return;
             }
@@ -496,7 +496,7 @@ public class GuiListener implements Listener {
     public void handleManageFeatureClick(Player player, ItemStack clickedWarpItem, BaseGUI currentWarpListOrManageGui) {
         ConfigManager cfgMgr = plugin.getConfigManager();
         if (!cfgMgr.featuredEnabled) {
-            ChatUtils.sendMessage(player, "&cLa mise en avant est désactivée.");
+            ChatUtils.sendMessage(player, cfgMgr.text("messages.featured-disabled"));
             cfgMgr.play(player, "refus");
             return;
         }
@@ -523,11 +523,11 @@ public class GuiListener implements Listener {
         boolean isCurrentlyFeatured = currentFeatureEntry != null && !currentFeatureEntry.isExpired();
 
         String confirmGuiTitle = isCurrentlyFeatured ? cfgMgr.titleUnfeatureConfirmGui : cfgMgr.titleFeatureConfirmGui;
-        Inventory confirmInv = Bukkit.createInventory(new ConfirmationGUICallbackHolder(currentWarpListOrManageGui), 27, ChatUtils.color(confirmGuiTitle));
+        Inventory confirmInv = Bukkit.createInventory(new ConfirmationGUICallbackHolder(currentWarpListOrManageGui), cfgMgr.confirmGuiSize, ChatUtils.color(confirmGuiTitle));
 
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("%warp_name%", warpName);
-        placeholders.put("%owner_name%", PlayerNames.of(warpOwner, "Inconnu"));
+        placeholders.put("%owner_name%", PlayerNames.of(warpOwner, cfgMgr.text("placeholders.unknown-player")));
         placeholders.put("%cost%", String.format("%,.2f", cfgMgr.featuredCost));
         placeholders.put("%feature_duration_formatted%", ConfigManager.formatDuration(cfgMgr.featuredDurationMillis, cfgMgr.featuredDurationFormat));
         String currency = plugin.getVaultHook().getEconomy() != null ? plugin.getVaultHook().getEconomy().currencyNamePlural() : "";
@@ -537,12 +537,12 @@ public class GuiListener implements Listener {
             SimpleDateFormat sdf = new SimpleDateFormat(cfgMgr.featuredDateTimeFormat);
             placeholders.put("%feature_expiry_date%", sdf.format(new Date(currentFeatureEntry.expiryTimestamp)));
         } else {
-            placeholders.put("%feature_expiry_date%", "Jamais");
+            placeholders.put("%feature_expiry_date%", cfgMgr.text("placeholders.never"));
         }
 
         ItemConfig buttonConfigSrc = isCurrentlyFeatured ? cfgMgr.unfeatureWarpButtonConfig : cfgMgr.featureWarpButtonConfig;
         if (buttonConfigSrc == null) {
-            ChatUtils.sendMessage(player, "&cErreur de configuration pour le bouton de mise en avant.");
+            ChatUtils.sendMessage(player, cfgMgr.text("messages.feature-button-error"));
             return;
         }
 
@@ -557,7 +557,7 @@ public class GuiListener implements Listener {
             currentWarpListOrManageGui.setItemPersistentData(confirmButton, BaseGUI.WARP_NAME_KEY, warpName);
         }
 
-        ItemStack cancelButton = new ItemStackBuilder(Material.BARRIER)
+        ItemStack cancelButton = new ItemStackBuilder(cfgMgr.material(cfgMgr.confirmGuiFeatureCancelMaterial, Material.BARRIER))
             .setName(currentWarpListOrManageGui.parsePlaceholders(cfgMgr.itemCancelNameFeatureConfirmGui, player, placeholders))
             .setLore(currentWarpListOrManageGui.parseLorePlaceholders(cfgMgr.itemCancelLoreFeatureConfirmGui, player, placeholders))
             .build();
@@ -565,10 +565,10 @@ public class GuiListener implements Listener {
             currentWarpListOrManageGui.setItemPersistentData(cancelButton, BaseGUI.ITEM_ACTION_KEY, "BACK_FROM_CONFIRM_TO_PREVIOUS");
         }
 
-        confirmInv.setItem(11, confirmButton);
-        confirmInv.setItem(15, cancelButton);
+        confirmInv.setItem(cfgMgr.confirmGuiConfirmSlot, confirmButton);
+        confirmInv.setItem(cfgMgr.confirmGuiCancelSlot, cancelButton);
 
-        ItemStack filler = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
+        ItemStack filler = new ItemStack(cfgMgr.material(cfgMgr.confirmGuiFillerMaterial, Material.GRAY_STAINED_GLASS_PANE));
         ItemMeta fillerMeta = filler.getItemMeta();
         if (fillerMeta != null) {
             fillerMeta.setDisplayName(" ");
@@ -612,7 +612,7 @@ public class GuiListener implements Listener {
 
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("%warp_name%", warpName);
-        placeholders.put("%owner_name%", PlayerNames.of(warpOwner, "Inconnu"));
+        placeholders.put("%owner_name%", PlayerNames.of(warpOwner, cfgMgr.text("placeholders.unknown-player")));
         placeholders.put("%cost%", String.format("%,.2f", cfgMgr.featuredCost));
         placeholders.put("%duration%", ConfigManager.formatDuration(cfgMgr.featuredDurationMillis, cfgMgr.featuredDurationFormat));
         String currency = plugin.getVaultHook().getEconomy() != null ? plugin.getVaultHook().getEconomy().currencyNamePlural() : "";
@@ -622,7 +622,7 @@ public class GuiListener implements Listener {
             SimpleDateFormat sdf = new SimpleDateFormat(cfgMgr.featuredDateTimeFormat);
             placeholders.put("%feature_expiry_date%", sdf.format(new Date(currentEntry.expiryTimestamp)));
         } else {
-            placeholders.put("%feature_expiry_date%", "N/A");
+            placeholders.put("%feature_expiry_date%", cfgMgr.text("placeholders.not-available"));
         }
 
         if (isFeaturing) {
@@ -642,7 +642,7 @@ public class GuiListener implements Listener {
                     return;
                 }
                 if (!plugin.getVaultHook().withdraw(player, cfgMgr.featuredCost)) {
-                    ChatUtils.sendMessage(player, "&cUne erreur est survenue lors du prélèvement.");
+                    ChatUtils.sendMessage(player, cfgMgr.text("messages.withdraw-error"));
                     cfgMgr.play(player, "refus");
                     if (previousGuiToList != null) previousGuiToList.open();
                     else player.closeInventory();

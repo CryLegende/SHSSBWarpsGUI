@@ -60,11 +60,11 @@ public class IslandCommand {
                 if (known != null) {
                     target = Bukkit.getOfflinePlayer(known.getUniqueId());
                 } else if (target == null || !target.hasPlayedBefore()) {
-                    ChatUtils.sendMessage(player, "&cLe joueur '" + args[0] + "' n'a jamais joué sur le serveur.");
+                    ChatUtils.sendMessage(player, plugin.getConfigManager().text("messages.player-never-played").replace("%player%", args[0]));
                     return;
                 }
             } else if (target == null || !target.hasPlayedBefore()) {
-                ChatUtils.sendMessage(player, "&cLe joueur '" + args[0] + "' n'a jamais joué sur le serveur.");
+                ChatUtils.sendMessage(player, plugin.getConfigManager().text("messages.player-never-played").replace("%player%", args[0]));
                 return;
             }
             openPlayerWarpsGui(player, target, new MainWarpsGUI(plugin, player, new ArrayList<>()));
@@ -86,7 +86,7 @@ public class IslandCommand {
             }
             List<IslandWarp> warps = new ArrayList<>(island.getIslandWarps().values());
             if (warps.isEmpty()) {
-                ChatUtils.sendMessage(player, "&cVous n'avez aucun warp sur votre île.");
+                ChatUtils.sendMessage(player, plugin.getConfigManager().text("messages.no-warps-on-island"));
                 return;
             }
             openPlayerWarpsGui(player, player, new MainWarpsGUI(plugin, player, new ArrayList<>()));
@@ -116,7 +116,7 @@ public class IslandCommand {
             return;
         }
         if (args.length < 2) {
-            ChatUtils.sendMessage(player, "&cUsage: /is editwarp <warp> <option> [valeurs...]");
+            ChatUtils.sendMessage(player, plugin.getConfigManager().text("messages.editwarp-usage"));
             return;
         }
         String warpName = args[0];
@@ -133,14 +133,14 @@ public class IslandCommand {
                 break;
             case "rename":
                 if (args.length < 3) {
-                    ChatUtils.sendMessage(player, "&cUsage: /is editwarp " + warpName + " rename <nouveauNom>");
+                    ChatUtils.sendMessage(player, plugin.getConfigManager().text("messages.editwarp-rename-usage").replace("%warp_name%", warpName));
                     return;
                 }
                 String newWarpName = String.join(" ", Arrays.copyOfRange(args, 2, args.length));
                 handleRenameWarp(player, warp, newWarpName);
                 break;
             default:
-                ChatUtils.sendMessage(player, "&cOption '" + option + "' inconnue. Options valides: confirmicon, rename.");
+                ChatUtils.sendMessage(player, plugin.getConfigManager().text("messages.editwarp-unknown-option").replace("%option%", option));
                 break;
         }
     }
@@ -207,7 +207,7 @@ public class IslandCommand {
         ConfigManager cfgMgr = plugin.getConfigManager();
         ItemStack itemInHand = player.getInventory().getItemInMainHand();
         if (itemInHand.getType() == Material.AIR) {
-            ChatUtils.sendMessage(player, "&cVous devez tenir un item dans votre main pour définir l'icône.");
+            ChatUtils.sendMessage(player, cfgMgr.text("messages.icon-empty-hand"));
             return;
         }
 
@@ -241,11 +241,11 @@ public class IslandCommand {
         Island island = warp.getIsland();
         int maxLength = plugin.getSuperiorSkyblock().getSettings().getIslandNames().getMaxLength();
         if (newName.isEmpty() || ChatColor.stripColor(ChatUtils.color(newName)).length() > maxLength) {
-            ChatUtils.sendMessage(player, "&cLe nouveau nom du warp est invalide ou trop long (max " + maxLength + " caractères visibles).");
+            ChatUtils.sendMessage(player, cfgMgr.text("messages.rename-invalid").replace("%max_length%", String.valueOf(maxLength)));
             return;
         }
         if (island.getWarp(newName) != null && !newName.equalsIgnoreCase(warp.getName())) {
-            ChatUtils.sendMessage(player, "&cUn warp nommé '&e" + newName + "&c' existe déjà sur votre île.");
+            ChatUtils.sendMessage(player, cfgMgr.text("messages.rename-exists").replace("%new_name%", newName));
             return;
         }
         String oldName = warp.getName();
@@ -260,7 +260,7 @@ public class IslandCommand {
                 return; // parti pendant le chargement de la liste
             }
             if (allWarps.isEmpty()) {
-                ChatUtils.sendMessage(player, "&cAucun warp n'est disponible pour le moment.");
+                ChatUtils.sendMessage(player, plugin.getConfigManager().text("messages.no-warps-available"));
                 return;
             }
 
@@ -302,7 +302,7 @@ public class IslandCommand {
     private void openPlayerWarpsGui(Player viewer, OfflinePlayer warpOwner, BaseGUI previousGui) {
         SuperiorPlayer ssbOwner = SuperiorSkyblockAPI.getPlayers().getSuperiorPlayer(warpOwner.getUniqueId());
         if (ssbOwner == null || ssbOwner.getIsland() == null) {
-            ChatUtils.sendMessage(viewer, "&cCe joueur n'a pas d'île.");
+            ChatUtils.sendMessage(viewer, plugin.getConfigManager().text("messages.player-no-island"));
             return;
         }
         Island island = ssbOwner.getIsland();
@@ -311,7 +311,7 @@ public class IslandCommand {
             warps = warps.stream().filter(w -> !w.hasPrivateFlag()).collect(Collectors.toList());
         }
         if (warps.isEmpty()) {
-            ChatUtils.sendMessage(viewer, "&cCe joueur n'a pas de warps accessibles.");
+            ChatUtils.sendMessage(viewer, plugin.getConfigManager().text("messages.no-accessible-warps"));
             return;
         }
         new PlayerSpecificWarpsGUI(plugin, viewer, warpOwner, warps, previousGui).open();

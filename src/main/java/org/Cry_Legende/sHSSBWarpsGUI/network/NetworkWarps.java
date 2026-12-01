@@ -428,7 +428,7 @@ public final class NetworkWarps implements Listener {
         double charge = SuperiorSkyblockAPI.getSuperiorSkyblock().getSettings().getChargeOnWarp();
         if (charge > 0 && !sPlayer.hasBypassModeEnabled()) {
             if (!plugin.getVaultHook().hasEnough(player, charge)) {
-                ChatUtils.sendMessage(player, plugin.getConfig().getString("reseau.messages.warp-trop-cher", "")
+                ChatUtils.sendMessage(player, plugin.getConfig().getString("reseau.messages.warp-trop-cher")
                     .replace("%cost%", String.format("%,.2f", charge)));
                 return;
             }
@@ -478,12 +478,12 @@ public final class NetworkWarps implements Listener {
                 int featured = db.importFeatured(readFeatured());
                 refreshVisits();
                 changedFeatured();
-                text = plugin.getConfig().getString("reseau.messages.import-termine", "")
+                text = plugin.getConfig().getString("reseau.messages.import-termine")
                     .replace("%favoris%", String.valueOf(favorites))
                     .replace("%visites%", String.valueOf(visits))
                     .replace("%mises_en_avant%", String.valueOf(featured));
             } catch (SQLException e) {
-                text = plugin.getConfig().getString("reseau.messages.import-echec", "").replace("%erreur%", String.valueOf(e.getMessage()));
+                text = plugin.getConfig().getString("reseau.messages.import-echec").replace("%erreur%", String.valueOf(e.getMessage()));
             }
             String shown = text;
             runMain(() -> ChatUtils.sendMessage(sender, shown));

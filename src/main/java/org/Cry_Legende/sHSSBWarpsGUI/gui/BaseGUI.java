@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHSSBWarpsGUI.gui;
 
+import org.Cry_Legende.sHSSBWarpsGUI.NomsJeu;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
 import org.Cry_Legende.sHSSBWarpsGUI.config.ConfiguredItem;
 import org.Cry_Legende.sHSSBWarpsGUI.config.GuiConfig;
@@ -56,7 +57,7 @@ public abstract class BaseGUI implements InventoryHolder {
     public void open() {
         if (guiConfig == null) {
             plugin.getLogger().severe("GuiConfig est null pour " + this.getClass().getSimpleName() + " (viewer: " + viewer.getName() + "). Impossible d'ouvrir le GUI.");
-            ChatUtils.sendMessage(viewer, "&cErreur critique: Configuration du menu introuvable. Contactez un admin.");
+            ChatUtils.sendMessage(viewer, plugin.getConfigManager().text("messages.menu-config-missing"));
             return;
         }
         createAndFillInventory();
@@ -64,7 +65,7 @@ public abstract class BaseGUI implements InventoryHolder {
             viewer.openInventory(inventory);
         } else {
             plugin.getLogger().severe("L'inventaire n'a pas pu être créé pour " + this.getClass().getSimpleName() + " (viewer: " + viewer.getName() + ").");
-            ChatUtils.sendMessage(viewer, "&cErreur: Impossible d'ouvrir le menu.");
+            ChatUtils.sendMessage(viewer, plugin.getConfigManager().text("messages.menu-open-failed"));
         }
     }
 
@@ -72,7 +73,7 @@ public abstract class BaseGUI implements InventoryHolder {
         Map<String, String> titlePlaceholders = new HashMap<>();
         if (this instanceof PlayerSpecificWarpsGUI && ((PlayerSpecificWarpsGUI) this).getWarpOwnerOffline() != null) {
             OfflinePlayer warpOwner = ((PlayerSpecificWarpsGUI) this).getWarpOwnerOffline();
-            titlePlaceholders.put("%target_player_name%", PlayerNames.of(warpOwner, "Inconnu"));
+            titlePlaceholders.put("%target_player_name%", PlayerNames.of(warpOwner, plugin.getConfigManager().text("placeholders.unknown-player")));
         }
         String title = parsePlaceholders(guiConfig.title, viewer, titlePlaceholders);
         inventory = Bukkit.createInventory(this, guiConfig.size, ChatUtils.color(title));
@@ -178,7 +179,7 @@ public abstract class BaseGUI implements InventoryHolder {
             return null;
         }
 
-        Material mat = Material.getMaterial(itemCfg.materialString.toUpperCase());
+        Material mat = NomsJeu.materiau(itemCfg.materialString, null, null);
         if (mat == null) {
             plugin.getLogger().warning("Matériau invalide '" + itemCfg.materialString + "' pour item (nom template: '" + itemCfg.nameTemplate + "'). Utilisation de BARRIER.");
             mat = Material.BARRIER;

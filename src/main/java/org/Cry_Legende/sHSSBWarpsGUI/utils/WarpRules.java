@@ -83,7 +83,7 @@ public final class WarpRules {
             currentIcon = new ItemStack(Material.PAPER);
             ItemMeta tempMeta = currentIcon.getItemMeta();
             if (tempMeta != null) {
-                tempMeta.setDisplayName(ChatUtils.color("&fWarp: &b" + warp.getName()));
+                tempMeta.setDisplayName(ChatUtils.color(plugin.getConfigManager().text("placeholders.default-icon-name").replace("%warp_name%", warp.getName())));
                 currentIcon.setItemMeta(tempMeta);
             }
         }

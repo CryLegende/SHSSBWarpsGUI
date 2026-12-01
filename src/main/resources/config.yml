@@ -120,6 +120,13 @@ favorites:
     material: "GRAY_STAINED_GLASS_PANE"
     name: "&r"
     glow: false
+  # Ligne des favoris en haut du menu principal (affichée dès qu'un joueur a un favori) : cases des têtes des
+  # joueurs favoris, dans l'ordre (une tête par case, au plus), puis cases des séparateurs (separator-item)
+  slots:
+    - "2-6"
+  separator-slots:
+    - "0-1"
+    - "7-8"
 
 player-warps-gui:
   title: "&8Warps de &l%target_player_name%"
@@ -278,7 +285,9 @@ manage-warp-gui:
       action: "EDIT_WARP_LOCATION"
       slots: "13"
     bouton_toggle_privacy_manage:
-      material: "%warp_status_material%" # Sera EMERALD_BLOCK ou REDSTONE_BLOCK
+      material: "%warp_status_material%" # Sera material-public ou material-private
+      material-private: "REDSTONE_BLOCK" # objet du bouton quand le warp est privé
+      material-public: "EMERALD_BLOCK" # objet du bouton quand le warp est public
       name-template: "&eModifier la visibilité" # %warp_status_text% : Sera "Rendre Public" ou "Rendre Privé"
       lore-template:
         - ""
@@ -317,6 +326,23 @@ manage-warp-gui:
         - "&8&o(( &c&oCliquez pour supprimer le warp &8&o))"
       action: "DELETE_WARP_CONFIRM"
       slots: "16"
+
+# Menus de confirmation : mise en avant d'un warp (et son retrait), suppression d'un warp pour les clients sans
+# dialogue. Les cases vides sont remplies de vitres ; titres, noms et descriptions sont dans messages.yml.
+confirmation-gui:
+  # taille du menu, en cases (multiple de 9)
+  size: 27
+  # case du bouton qui confirme (mise en avant, retrait, suppression)
+  confirm-slot: 11
+  # case du bouton retour
+  cancel-slot: 15
+  # objet qui remplit les cases vides
+  filler-material: "GRAY_STAINED_GLASS_PANE"
+  # objet du bouton retour du menu de mise en avant
+  feature-cancel-material: "BARRIER"
+  # objets des boutons oui et non du menu de suppression
+  delete-confirm-material: "RED_WOOL"
+  delete-cancel-material: "GREEN_WOOL"
 
 # --- Configuration de la Mise en Avant des Warps ---
 featured-warps:
