@@ -37,13 +37,13 @@ messages:
   featured-empty: "&7&l« &e&lSH &8&l» &7Aucun warp n'est mis en avant."
   featured-permanent: "permanent"
   # Favoris, téléportation et mise en avant depuis les menus
-  favorite-self: "&7&l« &c&lSH &8&l» &7Vous ne pouvez pas mettre &cvos propres warps &7en favori."
+  favorite-self: "&7&l« &c&lSH &8&l» &7Vos propres warps ne vont &cpas en favori&7."
   no-accessible-warps: "&7&l« &c&lSH &8&l» &7Ce joueur n'a &caucun warp public&7."
   warp-private: "&7&l« &c&lSH &8&l» &7Ce warp est &cprivé&7, réservé aux membres de l'île."
   island-locked: "&7&l« &c&lSH &8&l» &7Cette île est &cfermée &7aux visiteurs."
   island-banned: "&7&l« &c&lSH &8&l» &7Vous êtes &cbanni &7de cette île."
   featured-disabled: "&7&l« &c&lSH &8&l» &7La mise en avant des warps est &cdésactivée&7."
-  feature-button-error: "&7&l« &c&lSH &8&l» &7Le bouton de mise en avant est &cmal configuré&7, prévenez le staff."
+  feature-button-error: "&7&l« &c&lSH &8&l» &7Bouton &cmal configuré&7, prévenez le staff."
   withdraw-error: "&7&l« &c&lSH &8&l» &7Le paiement a &céchoué&7, rien n'a été prélevé."
   # Ouverture des menus
   menu-config-missing: "&7&l« &c&lSH &8&l» &7Ce menu est &cmal configuré&7, prévenez le staff."
@@ -54,13 +54,13 @@ messages:
   no-warps-available: "&7&l« &e&lSH &8&l» &7Aucun warp n'est &eouvert &7pour le moment."
   player-no-island: "&7&l« &c&lSH &8&l» &7Le joueur &c%player% &7n'a pas d'île."
   # /is warps, /is warp et /is editwarp (%player% pseudo tapé, %option% option tapée, %new_name% nom tapé)
-  player-never-played: "&7&l« &c&lSH &8&l» &7Le joueur &c%player% &7n'a jamais joué sur le serveur."
+  player-never-played: "&7&l« &c&lSH &8&l» &c%player% &7n'a jamais joué sur le serveur."
   no-warps-on-island: "&7&l« &c&lSH &8&l» &7Votre île n'a &caucun warp&7."
   editwarp-usage: "&7&l« &c&lSH &8&l» &7Tapez &c/is editwarp <warp> confirmicon &7ou &c/is editwarp <warp> rename <nom>&7."
-  editwarp-rename-usage: "&7&l« &c&lSH &8&l» &7Tapez &c/is editwarp %warp_name% rename <nouveau nom>&7."
-  editwarp-unknown-option: "&7&l« &c&lSH &8&l» &7L'option &c%option% &7n'existe pas, essayez &cconfirmicon &7ou &crename&7."
+  editwarp-rename-usage: "&7&l« &c&lSH &8&l» &7Tapez &c/is editwarp %warp_name% rename <nom>&7."
+  editwarp-unknown-option: "&7&l« &c&lSH &8&l» &7Option inconnue, essayez &cconfirmicon &7ou &crename&7."
   icon-empty-hand: "&7&l« &c&lSH &8&l» &7Prenez en main l'objet qui servira d'&cicône&7."
-  rename-invalid: "&7&l« &c&lSH &8&l» &7Ce nom est &cvide ou trop long &7(&c%max_length% caractères &7visibles au plus)."
+  rename-invalid: "&7&l« &c&lSH &8&l» &7Nom &cvide ou trop long &7(&c%max_length% caractères &7au plus)."
   rename-exists: "&7&l« &c&lSH &8&l» &7Votre île a déjà un warp nommé &c%new_name%&7."
   # Saisie dans le chat : nom et description d'un warp (%line% ligne refusée, %count% lignes déjà saisies)
   chat-rename-invalid: "&7&l« &c&lSH &8&l» &7Ce nom est &cvide ou trop long &7(&c%max_length% caractères &7visibles au plus). Tapez-en un autre, ou &cannuler&7."
@@ -74,18 +74,18 @@ messages:
 manage-warp-messages:
   renamed: "&7&l« &a&lSH &8&l» &7Le warp &e%old_warp_name% &7s'appelle maintenant &a%new_warp_name%&7."
   icon-set: "&7&l« &a&lSH &8&l» &7L'icône du warp &a%warp_name% &7a été mise à jour."
-  desc-set: "&7&l« &a&lSH &8&l» &7La description du warp &a%warp_name% &7a été mise à jour."
-  location-set: "&7&l« &a&lSH &8&l» &7Le warp &a%warp_name% &7mène maintenant là où vous êtes."
+  desc-set: "&7&l« &a&lSH &8&l» &7Description du warp &a%warp_name% &7mise à jour."
+  location-set: "&7&l« &a&lSH &8&l» &7Le warp &a%warp_name% &7mène maintenant ici."
   # %status% : placeholders status-public ou status-private
   privacy-set: "&7&l« &a&lSH &8&l» &7Le warp &a%warp_name% &7est maintenant %status%&7."
   deleted: "&7&l« &a&lSH &8&l» &7Le warp &a%warp_name% &7a été supprimé."
-  location-outside-island: "&7&l« &c&lSH &8&l» &7Placez-vous &csur l'île du warp &7pour déplacer son emplacement."
+  location-outside-island: "&7&l« &c&lSH &8&l» &7Placez-vous &csur l'île du warp &7pour le déplacer."
   open-error: "&7&l« &c&lSH &8&l» &7Le menu de gestion du warp n'a pas pu &cs'ouvrir&7, prévenez le staff."
   # titre du menu vide ouvert à la place
   open-error-title: "&cMenu mal configuré"
   warp-mismatch: "&7&l« &c&lSH &8&l» &7Ce menu ne correspond plus au warp, &crouvrez-le&7."
   delete-mismatch: "&7&l« &c&lSH &8&l» &7Ce menu ne correspond plus au warp, &crouvrez-le&7."
-  unknown-action: "&7&l« &c&lSH &8&l» &7L'action &c%action% &7de ce menu n'existe pas, prévenez le staff."
+  unknown-action: "&7&l« &c&lSH &8&l» &7Action &c%action% &7inconnue, prévenez le staff."
 
 # Favoris
 favorites:
@@ -98,9 +98,9 @@ favorites:
 # Mise en avant d'un warp
 featured-warps:
   messages:
-    success: "&7&l« &a&lSH &8&l» &7Le warp &a%warp_name% &7est mis en avant pour &a%duration%&7."
+    success: "&7&l« &a&lSH &8&l» &7Warp &a%warp_name% &7mis en avant pour &a%duration%&7."
     removed: "&7&l« &e&lSH &8&l» &7Le warp &e%warp_name% &7n'est plus mis en avant."
-    not-enough-money: "&7&l« &c&lSH &8&l» &7Il vous faut &c%cost% SHCoins &7pour mettre ce warp en avant."
+    not-enough-money: "&7&l« &c&lSH &8&l» &7Il faut &c%cost% SHCoins &7pour mettre ce warp en avant."
     already-featured: "&7&l« &c&lSH &8&l» &7Le warp &c%warp_name% &7est déjà mis en avant, jusqu'au &c%feature_expiry_date%&7."
     not-featured: "&7&l« &c&lSH &8&l» &7Le warp &c%warp_name% &7n'est pas mis en avant."
     # le warp est privé : absent de la liste, une mise en avant ne servirait à rien
