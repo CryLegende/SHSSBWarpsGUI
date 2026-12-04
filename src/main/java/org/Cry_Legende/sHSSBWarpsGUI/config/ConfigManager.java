@@ -6,8 +6,12 @@ import org.bukkit.Sound;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,21 +38,20 @@ public class ConfigManager {
     public String featuredDurationFormat;
     public String featuredDateTimeFormat;
 
-    // Variables pour le compteur de visites
+    // Compteur de visites
     public boolean visitCounterEnabled;
     public int visitCounterCooldownSeconds;
 
-    // Variables pour les Favoris
+    // Favoris
     public int favoritesMaxCount;
     public ItemConfig favoriteSeparatorConfig;
     public String msgFavoriteAdded;
     public String msgFavoriteRemoved;
     public String msgFavoriteFull;
     public List<String> loreLineFavorite;
-
-    // NOUVEAU : Messages distincts pour Ajouter et Retirer
-    public String msgLoreShiftClickFavorite;    // "Shift-Clic pour mettre"
-    public String msgLoreShiftClickUnfavorite;  // "Shift-Clic pour retirer"
+    // Instruction du shift-clic sur une tête : mettre en favori, ou retirer
+    public String msgLoreShiftClickFavorite;
+    public String msgLoreShiftClickUnfavorite;
 
     public ItemConfig featureWarpButtonConfig;
     public ItemConfig unfeatureWarpButtonConfig;
@@ -58,6 +61,7 @@ public class ConfigManager {
     public String msgPlayerOnlyCommand;
     public String msgWarpNotFound;
     public String msgIslandNotFound;
+    public String msgNoIsland;
     public String msgNotYourWarp;
     public String msgGenericError;
     public String msgTeleporting;
@@ -66,7 +70,7 @@ public class ConfigManager {
     public String msgPendingInputActionCancelled;
     public String msgMaxLoreLinesReached;
 
-    public String msgFeaturedSuccess, msgFeaturedRemoved, msgNotEnoughMoney, msgAlreadyFeatured, msgNotFeatured, msgNoWarpsToFeature, msgFeatureExpired;
+    public String msgFeaturedSuccess, msgFeaturedRemoved, msgNotEnoughMoney, msgAlreadyFeatured, msgNotFeatured, msgFeaturePrivateWarp, msgFeatureExpired;
 
     public String msgWarpRenamed, msgWarpIconSet, msgWarpDescSet, msgWarpLocSet, msgWarpPrivacySet, msgWarpDeleted;
     public String instructionRename, instructionSetIcon, instructionSetDesc;
@@ -100,11 +104,13 @@ public class ConfigManager {
         this.plugin = plugin;
     }
 
+    /**
+     * Relit les réglages de config.yml et les textes de messages.yml. Toute clé absente d'un fichier du serveur prend
+     * la valeur du fichier du jar : aucun texte n'est écrit dans le code.
+     */
     public void loadConfigs() {
         config = plugin.getConfig();
         loadSons();
-        // Les textes sont dans messages.yml, aux mêmes chemins que l'ancien config.yml
-        FileConfiguration texts = plugin.getTexts();
         wordPermanent = text("placeholders.duration-permanent");
         wordExpired = text("placeholders.duration-expired");
         wordDay = text("placeholders.day");
@@ -121,90 +127,34 @@ public class ConfigManager {
         confirmGuiDeleteConfirmMaterial = config.getString("confirmation-gui.delete-confirm-material");
         confirmGuiDeleteCancelMaterial = config.getString("confirmation-gui.delete-cancel-material");
 
-        // Chargement de la configuration pour le compteur de visites
-        ConfigurationSection visitCounterSection = config.getConfigurationSection("visit-counter");
-        if (visitCounterSection != null) {
-            visitCounterEnabled = visitCounterSection.getBoolean("enabled", true);
-            visitCounterCooldownSeconds = visitCounterSection.getInt("cooldown-seconds", 60);
-        } else {
-            visitCounterEnabled = true;
-            visitCounterCooldownSeconds = 60;
-        }
+        visitCounterEnabled = config.getBoolean("visit-counter.enabled");
+        visitCounterCooldownSeconds = Math.max(0, config.getInt("visit-counter.cooldown-seconds"));
 
-        // Chargement de la configuration pour les Favoris
-        ConfigurationSection favSection = config.getConfigurationSection("favorites");
-        if (favSection != null) {
-            favoritesMaxCount = favSection.getInt("max-count", 5);
-            favoriteSeparatorConfig = loadItemConfig(favSection.getConfigurationSection("separator-item"), "GRAY_STAINED_GLASS_PANE", "NONE");
+        favoritesMaxCount = Math.max(0, config.getInt("favorites.max-count"));
+        favoriteSeparatorConfig = loadItemConfig(config.getConfigurationSection("favorites.separator-item"), "GRAY_STAINED_GLASS_PANE", "NONE");
+        loreLineFavorite = config.getStringList("favorites.lore-indicator");
+        msgLoreShiftClickFavorite = config.getString("favorites.lore-action", "");
+        msgLoreShiftClickUnfavorite = config.getString("favorites.lore-action-remove", "");
+        msgFavoriteAdded = text("favorites.messages.added");
+        msgFavoriteRemoved = text("favorites.messages.removed");
+        msgFavoriteFull = text("favorites.messages.full");
 
-            ConfigurationSection favMsgSection = texts.getConfigurationSection("favorites.messages");
-            if (favMsgSection != null) {
-                msgFavoriteAdded = favMsgSection.getString("added", "&aJoueur ajouté aux favoris !");
-                msgFavoriteRemoved = favMsgSection.getString("removed", "&cJoueur retiré des favoris.");
-                msgFavoriteFull = favMsgSection.getString("full", "&cVous avez atteint la limite de favoris.");
-            } else {
-                msgFavoriteAdded = "&aJoueur ajouté aux favoris !";
-                msgFavoriteRemoved = "&cJoueur retiré des favoris.";
-                msgFavoriteFull = "&cVous avez atteint la limite de favoris.";
-            }
-
-            loreLineFavorite = favSection.getStringList("lore-indicator");
-            if (loreLineFavorite.isEmpty()) {
-                loreLineFavorite = Collections.singletonList("&e⭐ &6Dans vos favoris");
-            }
-
-            // Chargement des messages d'action
-            msgLoreShiftClickFavorite = favSection.getString("lore-action", "&8&o(( &6&oShift-Clic pour mettre en favori &8&o))");
-            msgLoreShiftClickUnfavorite = favSection.getString("lore-action-remove", "&8&o(( &c&oShift-Clic pour retirer des favoris &8&o))");
-
-        } else {
-            // Valeurs par défaut si la section 'favorites' manque
-            favoritesMaxCount = 5;
-            favoriteSeparatorConfig = new ItemConfig("GRAY_STAINED_GLASS_PANE", " ", Collections.emptyList(), "NONE", null, 0, false, null, null);
-            msgFavoriteAdded = "&aJoueur ajouté aux favoris !";
-            msgFavoriteRemoved = "&cJoueur retiré des favoris.";
-            msgFavoriteFull = "&cVous avez atteint la limite de favoris.";
-            loreLineFavorite = Collections.singletonList("&e⭐ &6Dans vos favoris");
-            msgLoreShiftClickFavorite = "&8&o(( &6&oShift-Clic pour mettre en favori &8&o))";
-            msgLoreShiftClickUnfavorite = "&8&o(( &c&oShift-Clic pour retirer des favoris &8&o))";
-        }
-
-        ConfigurationSection globalMsgSection = texts.getConfigurationSection("messages");
-        if (globalMsgSection != null) {
-            msgNoPermissionCommand = globalMsgSection.getString("no-permission-command", "&cPermission refusée pour cette commande.");
-            msgNoPermissionFeature = globalMsgSection.getString("no-permission-feature", "&cPermission refusée pour cette action.");
-            msgPlayerOnlyCommand = globalMsgSection.getString("player-only-command", "&cCette commande est réservée aux joueurs.");
-            msgWarpNotFound = globalMsgSection.getString("warp-not-found", "&cWarp '&e%warp_name%&c' introuvable.");
-            msgIslandNotFound = globalMsgSection.getString("island-not-found", "&cÎle introuvable.");
-            msgNotYourWarp = globalMsgSection.getString("not-your-warp", "&cLe warp '%warp_name%' ne vous appartient pas.");
-            msgGenericError = globalMsgSection.getString("generic-error", "&cUne erreur est survenue.");
-            instructionRename = globalMsgSection.getString("instruction-rename", "&eTapez le nouveau nom pour le warp '&b%warp_name%&e' dans le chat, ou 'annuler'.");
-            instructionSetIcon = globalMsgSection.getString("instruction-seticon", "&ePlacez l'item pour la nouvelle icône du warp '&b%warp_name%&e' dans votre main et tapez &a/is editwarp %warp_name% confirmicon&e, ou 'annuler'.");
-            instructionSetDesc = globalMsgSection.getString("instruction-setdesc", "&eTapez la nouvelle description (lore). Utilisez '//' pour une nouvelle ligne. Tapez 'fin' pour terminer, ou 'annuler'.");
-            msgTeleporting = globalMsgSection.getString("teleporting", "&aTéléportation vers &e%warp_name%&a...");
-            msgTeleportWarmup = globalMsgSection.getString("teleport-warmup", "&eTéléportation dans %time% seconde(s)...");
-            msgActionCancelled = globalMsgSection.getString("action-cancelled", "&eAction annulée.");
-            msgPendingInputActionCancelled = globalMsgSection.getString("pending-input-action-cancelled", "&eSaisie en attente annulée.");
-            msgMaxLoreLinesReached = globalMsgSection.getString("max-lore-lines-reached", "&cVous avez atteint le nombre maximum de %max_lines% lignes pour la description.");
-
-        } else {
-            plugin.getLogger().warning("Section 'messages' manquante dans messages.yml! Utilisation de messages par défaut.");
-            msgNoPermissionCommand = "&cPermission refusée.";
-            msgNoPermissionFeature = "&cPermission refusée.";
-            msgPlayerOnlyCommand = "&cJoueurs seulement.";
-            msgWarpNotFound = "&cWarp introuvable.";
-            msgIslandNotFound = "&cÎle introuvable.";
-            msgNotYourWarp = "&cPas votre warp.";
-            msgGenericError = "&cErreur.";
-            instructionRename = "&eEntrez nom...";
-            instructionSetIcon = "&eEntrez icone...";
-            instructionSetDesc = "&eEntrez desc...";
-            msgTeleporting = "&aTéléportation...";
-            msgTeleportWarmup = "&eWarmup...";
-            msgActionCancelled = "&eAction annulée.";
-            msgPendingInputActionCancelled = "&eSaisie annulée.";
-            msgMaxLoreLinesReached = "&cMax lignes.";
-        }
+        msgNoPermissionCommand = text("messages.no-permission-command");
+        msgNoPermissionFeature = text("messages.no-permission-feature");
+        msgPlayerOnlyCommand = text("messages.player-only-command");
+        msgWarpNotFound = text("messages.warp-not-found");
+        msgIslandNotFound = text("messages.island-not-found");
+        msgNoIsland = text("messages.no-island");
+        msgNotYourWarp = text("messages.not-your-warp");
+        msgGenericError = text("messages.generic-error");
+        instructionRename = text("messages.instruction-rename");
+        instructionSetIcon = text("messages.instruction-seticon");
+        instructionSetDesc = text("messages.instruction-setdesc");
+        msgTeleporting = text("messages.teleporting");
+        msgTeleportWarmup = text("messages.teleport-warmup");
+        msgActionCancelled = text("messages.action-cancelled");
+        msgPendingInputActionCancelled = text("messages.pending-input-action-cancelled");
+        msgMaxLoreLinesReached = text("messages.max-lore-lines-reached");
 
         mainGuiConfig = loadGuiConfig("main-gui",
             "dynamic-item-template", "PLAYER_HEAD", "OPEN_PLAYER_WARPS",
@@ -220,80 +170,36 @@ public class ConfigManager {
             null, null, null,
             null, null, null,
             null);
-        if (manageWarpGuiConfig == null) {
-            plugin.getLogger().severe("ÉCHEC CRITIQUE du chargement de la configuration pour 'manage-warp-gui'.");
-            manageWarpGuiConfig = new GuiConfig("Erreur ManageWarp", 27, null, new ArrayList<>(), null, null, new ArrayList<>());
-        }
 
-
-        ConfigurationSection featuredSection = config.getConfigurationSection("featured-warps");
-        if (featuredSection != null) {
-            featuredEnabled = featuredSection.getBoolean("enabled", true);
-            featuredCost = featuredSection.getDouble("cost", 1000.0);
-            featuredDurationMillis = parseDuration(featuredSection.getString("duration", "7d"));
-            featuredDurationFormat = featuredSection.getString("duration-format", "%d%j, %h%h, %m%min");
-            featuredDateTimeFormat = featuredSection.getString("date-format", "dd/MM/yyyy 'à' HH:mm");
-
-            ConfigurationSection featureMsgSection = texts.getConfigurationSection("featured-warps.messages");
-            if (featureMsgSection != null) {
-                msgFeaturedSuccess = featureMsgSection.getString("success", "&aWarp '%warp_name%' mis en avant pour %duration%!");
-                msgFeaturedRemoved = featureMsgSection.getString("removed", "&eWarp '%warp_name%' n'est plus en avant.");
-                msgNotEnoughMoney = featureMsgSection.getString("not-enough-money", "&cPas assez d'argent. Requis: %cost% %vault_currency_name_plural%.");
-                msgAlreadyFeatured = featureMsgSection.getString("already-featured", "&cWarp '%warp_name%' déjà en avant. Expire: %feature_expiry_date%.");
-                msgNotFeatured = featureMsgSection.getString("not-featured", "&cWarp '%warp_name%' pas en avant.");
-                msgNoWarpsToFeature = featureMsgSection.getString("no-warps-to-feature", "&cVous n'avez pas de warp à mettre en avant.");
-                msgFeatureExpired = featureMsgSection.getString("expired", "&6La mise en avant du warp '%warp_name%' de %owner_name% a expiré.");
-            } else {
-                plugin.getLogger().warning("Section 'featured-warps.messages' manquante dans messages.yml!");
-                msgFeaturedSuccess = "&aWarp mis en avant!";
-                msgFeaturedRemoved = "&eWarp retiré.";
-                msgNotEnoughMoney = "&cPas assez d'argent.";
-                msgAlreadyFeatured = "&cDéjà en avant.";
-                msgNotFeatured = "&cPas en avant.";
-                msgNoWarpsToFeature = "&cAucun warp.";
-                msgFeatureExpired = "&6Expiré.";
-            }
-        } else {
-            plugin.getLogger().warning("Section 'featured-warps' manquante!");
-            featuredEnabled = false;
-        }
+        featuredEnabled = config.getBoolean("featured-warps.enabled");
+        featuredCost = Math.max(0, config.getDouble("featured-warps.cost"));
+        featuredDurationMillis = parseDuration(config.getString("featured-warps.duration"));
+        featuredDurationFormat = config.getString("featured-warps.duration-format", "%d%j, %h%h, %m%m");
+        featuredDateTimeFormat = config.getString("featured-warps.date-format", "dd/MM/yyyy HH:mm");
+        msgFeaturedSuccess = text("featured-warps.messages.success");
+        msgFeaturedRemoved = text("featured-warps.messages.removed");
+        msgNotEnoughMoney = text("featured-warps.messages.not-enough-money");
+        msgAlreadyFeatured = text("featured-warps.messages.already-featured");
+        msgNotFeatured = text("featured-warps.messages.not-featured");
+        msgFeaturePrivateWarp = text("featured-warps.messages.private-warp");
+        msgFeatureExpired = text("featured-warps.messages.expired");
 
         featureWarpButtonConfig = loadItemConfig(config.getConfigurationSection("player-warps-gui.feature-this-warp-button"),
             "EMERALD_BLOCK", "CONFIRM_FEATURE_THIS_WARP");
         unfeatureWarpButtonConfig = loadItemConfig(config.getConfigurationSection("player-warps-gui.unfeature-this-warp-button"),
             "REDSTONE_BLOCK", "CONFIRM_UNFEATURE_THIS_WARP");
 
-        ConfigurationSection manageWarpMsgSection = texts.getConfigurationSection("manage-warp-messages");
-        if (manageWarpMsgSection != null) {
-            msgWarpRenamed = manageWarpMsgSection.getString("renamed", "&aWarp renommé en '&e%new_warp_name%&a'.");
-            msgWarpIconSet = manageWarpMsgSection.getString("icon-set", "&aIcône du warp '&e%warp_name%&a' mise à jour.");
-            msgWarpDescSet = manageWarpMsgSection.getString("desc-set", "&aDescription du warp '&e%warp_name%&a' mise à jour.");
-            msgWarpLocSet = manageWarpMsgSection.getString("location-set", "&aPosition du warp '&e%warp_name%&a' mise à jour.");
-            msgWarpPrivacySet = manageWarpMsgSection.getString("privacy-set", "&aVisibilité du warp '&e%warp_name%&a' changée en %status%.");
-            msgWarpDeleted = manageWarpMsgSection.getString("deleted", "&cWarp '&e%warp_name%&c' supprimé.");
-        } else {
-            plugin.getLogger().warning("Section 'manage-warp-messages' manquante dans messages.yml. Utilisation de messages par défaut.");
-            msgWarpRenamed = "&aWarp renommé.";
-            msgWarpIconSet = "&aIcône mise à jour.";
-            msgWarpDescSet = "&aDescription mise à jour.";
-            msgWarpLocSet = "&aPosition mise à jour.";
-            msgWarpPrivacySet = "&aVisibilité changée.";
-            msgWarpDeleted = "&cWarp supprimé.";
-        }
+        msgWarpRenamed = text("manage-warp-messages.renamed");
+        msgWarpIconSet = text("manage-warp-messages.icon-set");
+        msgWarpDescSet = text("manage-warp-messages.desc-set");
+        msgWarpLocSet = text("manage-warp-messages.location-set");
+        msgWarpPrivacySet = text("manage-warp-messages.privacy-set");
+        msgWarpDeleted = text("manage-warp-messages.deleted");
 
-        ConfigurationSection featureConfirmGuiSection = texts.getConfigurationSection("feature-confirmation-gui-texts");
-        if (featureConfirmGuiSection != null) {
-            titleFeatureConfirmGui = featureConfirmGuiSection.getString("title-feature", "&2&lMettre en Avant ce Warp ?");
-            titleUnfeatureConfirmGui = featureConfirmGuiSection.getString("title-unfeature", "&4&lRetirer la Mise en Avant ?");
-            itemCancelNameFeatureConfirmGui = featureConfirmGuiSection.getString("cancel-button.name", "&cCanceller");
-            itemCancelLoreFeatureConfirmGui = featureConfirmGuiSection.getStringList("cancel-button.lore");
-        } else {
-            plugin.getLogger().warning("Section 'feature-confirmation-gui-texts' manquante dans messages.yml. Utilisation de textes par défaut.");
-            titleFeatureConfirmGui = "&2&lMettre en Avant ce Warp ?";
-            titleUnfeatureConfirmGui = "&4&lRetirer la Mise en Avant ?";
-            itemCancelNameFeatureConfirmGui = "&cCanceller";
-            itemCancelLoreFeatureConfirmGui = List.of("&7Revenir au menu précédent.");
-        }
+        titleFeatureConfirmGui = text("feature-confirmation-gui-texts.title-feature");
+        titleUnfeatureConfirmGui = text("feature-confirmation-gui-texts.title-unfeature");
+        itemCancelNameFeatureConfirmGui = text("feature-confirmation-gui-texts.cancel-button.name");
+        itemCancelLoreFeatureConfirmGui = textList("feature-confirmation-gui-texts.cancel-button.lore");
     }
 
     /** Texte de messages.yml ; une clé absente du fichier du serveur prend le texte du jar. */
@@ -509,6 +415,41 @@ public class ConfigManager {
             }
         }
         return slots.stream().distinct().collect(Collectors.toList());
+    }
+
+    /** Montant écrit comme ailleurs sur le serveur : « 50 000 », « 1 500,50 ». */
+    public static String money(double value) {
+        if (Double.isNaN(value) || Double.isInfinite(value)) {
+            return "0";
+        }
+        BigDecimal rounded = BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP);
+        long whole = rounded.setScale(0, RoundingMode.DOWN).longValue();
+        int cents = rounded.subtract(BigDecimal.valueOf(whole)).abs().movePointRight(2).intValue();
+        String sign = rounded.signum() < 0 ? "-" : "";
+        String digits = Long.toString(Math.abs(whole));
+        StringBuilder grouped = new StringBuilder();
+        int head = digits.length() % 3;
+        for (int i = 0; i < digits.length(); i++) {
+            if (i > 0 && (i - head) % 3 == 0) {
+                grouped.append(' ');
+            }
+            grouped.append(digits.charAt(i));
+        }
+        return sign + grouped + (cents == 0 ? "" : "," + (cents < 10 ? "0" : "") + cents);
+    }
+
+    /** Échéance d'une mise en avant au format de featured-warps.date-format (« Permanent » pour une mise en avant sans fin). */
+    public String date(long timestamp) {
+        if (timestamp >= Long.MAX_VALUE / 2) {
+            return wordPermanent;
+        }
+        SimpleDateFormat format;
+        try {
+            format = new SimpleDateFormat(featuredDateTimeFormat);
+        } catch (IllegalArgumentException | NullPointerException e) {
+            format = new SimpleDateFormat("dd/MM/yyyy HH:mm");
+        }
+        return format.format(new Date(timestamp));
     }
 
     public static long parseDuration(String durationStr) {

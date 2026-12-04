@@ -1,24 +1,18 @@
 package org.Cry_Legende.sHSSBWarpsGUI.utils;
 
-import com.bgsoftware.superiorskyblock.api.SuperiorSkyblockAPI;
 import com.bgsoftware.superiorskyblock.api.island.Island;
 import com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
 import org.Cry_Legende.sHSSBWarpsGUI.config.ConfigManager;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
-import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -127,7 +121,7 @@ public class PlayerChatInput implements Listener {
                         }
 
                         String oldName = actionInfo.warp.getName();
-                        island.renameWarp(actionInfo.warp, input);
+                        WarpRules.rename(plugin, island, actionInfo.warp, input);
 
                         messageToSend = cfgMgr.msgWarpRenamed
                             .replace("%old_warp_name%", oldName)
@@ -153,7 +147,7 @@ public class PlayerChatInput implements Listener {
                             }
                             String[] lines = input.split("//");
                             for (String line : lines) {
-                                // CORRECTION ICI : Ajouter &7 par défaut si pas de couleur
+                                // ligne grise si elle ne commence pas par un code couleur
                                 if (!line.startsWith("&")) {
                                     line = "&7" + line;
                                 }

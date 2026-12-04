@@ -14,12 +14,21 @@ import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
 
 /**
- * Règles partagées par la saisie dans le chat ({@link PlayerChatInput}) et la saisie par dialogue : un seul endroit
- * pour les validations, afin que les deux chemins acceptent et refusent exactement les mêmes choses.
+ * Règles partagées par la saisie dans le chat ({@link PlayerChatInput}), la saisie par dialogue, les commandes et les
+ * menus : un seul endroit pour les validations et pour savoir qui voit quoi, afin que tous les chemins acceptent et
+ * refusent exactement les mêmes choses.
+ * <p>
+ * Les joueurs sont toujours cherchés dans la mémoire de SuperiorSkyblock2 sans jamais y être créés : une recherche par
+ * UUID de l'API crée sinon un joueur inconnu dans sa base.
  */
 public final class WarpRules {
+
+    /** Longueur maximale d'un nom de warp pour SuperiorSkyblock2, codes couleur compris. */
+    public static final int SSB_MAX_NAME_LENGTH = 255;
 
     private WarpRules() {
     }
@@ -33,18 +42,45 @@ public final class WarpRules {
         return plugin.getSuperiorSkyblock().getSettings().getIslandNames().getMaxLength();
     }
 
+    /** Clé d'un nom de warp dans SuperiorSkyblock2 : deux noms de même clé sont le même warp. */
+    public static String key(String warpName) {
+        return warpName.toLowerCase(Locale.ENGLISH);
+    }
+
     /**
-     * Nom vide ou trop long, ou déjà pris par un autre warp de l'île.
+     * Nom vide, trop long (en caractères visibles, ou au-delà de ce que SuperiorSkyblock2 accepte), ou déjà pris par un
+     * autre warp de l'île. Changer seulement les majuscules du nom actuel est permis.
      */
     public static RenameCheck checkRename(SHSSBWarpsGUI plugin, Island island, IslandWarp warp, String input) {
-        String strippedNewName = ChatColor.stripColor(ChatUtils.color(input));
-        if (input.isEmpty() || strippedNewName.length() > maxNameLength(plugin)) {
+        if (input == null || input.isEmpty() || input.length() > SSB_MAX_NAME_LENGTH) {
             return RenameCheck.INVALID;
         }
-        if (island.getWarp(input) != null && !input.equalsIgnoreCase(warp.getName())) {
+        String visible = ChatColor.stripColor(ChatUtils.color(input));
+        if (visible.isBlank() || visible.length() > maxNameLength(plugin)) {
+            return RenameCheck.INVALID;
+        }
+        if (!key(input).equals(key(warp.getName())) && island.getWarp(input) != null) {
             return RenameCheck.EXISTS;
         }
         return RenameCheck.OK;
+    }
+
+    /**
+     * Renomme le warp (nom déjà validé par {@link #checkRename}). Un simple changement de majuscules garde la même clé :
+     * SuperiorSkyblock2 refuserait de renommer le warp vers un nom qu'il porte déjà. Les visites et la mise en avant du
+     * warp suivent son nouveau nom.
+     */
+    public static void rename(SHSSBWarpsGUI plugin, Island island, IslandWarp warp, String newName) {
+        String oldName = warp.getName();
+        if (key(oldName).equals(key(newName))) {
+            warp.setName(newName);
+        } else {
+            island.renameWarp(warp, newName);
+        }
+        UUID owner = ownerOf(island);
+        if (owner != null) {
+            plugin.getWarpCleanup().warpRenamed(owner, oldName, newName);
+        }
     }
 
     public static int maxLoreLines(SHSSBWarpsGUI plugin) {
@@ -86,6 +122,8 @@ public final class WarpRules {
                 tempMeta.setDisplayName(ChatUtils.color(plugin.getConfigManager().text("placeholders.default-icon-name").replace("%warp_name%", warp.getName())));
                 currentIcon.setItemMeta(tempMeta);
             }
+        } else {
+            currentIcon = WarpIcons.clean(currentIcon);
         }
         ItemMeta meta = currentIcon.getItemMeta();
         if (meta != null) {
@@ -102,16 +140,83 @@ public final class WarpRules {
         }
     }
 
+    // ------------------------------------------------------------------ îles et chefs d'île
+
+    /** Joueur connu de SuperiorSkyblock2, ou null ; ne crée jamais de joueur. */
+    public static SuperiorPlayer known(UUID player) {
+        return SuperiorSkyblockAPI.getPlayers().getPlayersContainer().getSuperiorPlayer(player);
+    }
+
+    /** Chef de l'île, ou null. */
+    public static UUID ownerOf(Island island) {
+        SuperiorPlayer owner = island.getOwner();
+        return owner == null ? null : owner.getUniqueId();
+    }
+
+    /** Île de ce joueur (qu'il en soit le chef ou un membre), ou null. */
+    public static Island islandOf(UUID player) {
+        SuperiorPlayer superiorPlayer = known(player);
+        return superiorPlayer == null ? null : superiorPlayer.getIsland();
+    }
+
+    /** Île dont ce joueur est le chef, ou null. */
+    public static Island ownedIsland(UUID owner) {
+        Island island = islandOf(owner);
+        return island != null && owner.equals(ownerOf(island)) ? island : null;
+    }
+
     /**
-     * Le joueur peut-il modifier les warps de cette île ? Comme à l'ouverture du menu de gestion : il est de l'île, ou
-     * il a la permission du staff.
+     * Vrai si le joueur est le chef d'une île qui a au moins un warp public : c'est la règle de la liste des warps, celle
+     * d'un favori encore valable.
+     */
+    public static boolean hasPublicWarps(UUID owner) {
+        Island island = ownedIsland(owner);
+        if (island == null) {
+            return false;
+        }
+        for (IslandWarp warp : island.getIslandWarps().values()) {
+            if (!warp.hasPrivateFlag()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Vrai si l'île dont ce joueur est le chef a un warp de ce nom (majuscules indifférentes). */
+    public static boolean warpExists(UUID owner, String warpName) {
+        Island island = ownedIsland(owner);
+        return island != null && island.getWarp(warpName) != null;
+    }
+
+    /**
+     * Le joueur voit les warps privés de cette île : il en est membre (comme dans SuperiorSkyblock2), ou il gère les
+     * warps des autres.
+     */
+    public static boolean seesPrivate(Player viewer, Island island) {
+        if (viewer.hasPermission("shssbwarpsgui.admin.editothers")) {
+            return true;
+        }
+        SuperiorPlayer superiorPlayer = known(viewer.getUniqueId());
+        return superiorPlayer != null && island.isMember(superiorPlayer);
+    }
+
+    /** Warps de l'île que le joueur peut voir : tous s'il voit les warps privés, les warps publics sinon. */
+    public static List<IslandWarp> visibleWarps(Player viewer, Island island) {
+        List<IslandWarp> warps = new ArrayList<>(island.getIslandWarps().values());
+        if (!seesPrivate(viewer, island)) {
+            warps.removeIf(IslandWarp::hasPrivateFlag);
+        }
+        return warps;
+    }
+
+    /**
+     * Le joueur peut-il modifier les warps de cette île ? Il est de l'île, ou il a la permission du staff.
      */
     public static boolean canManage(Player player, Island island) {
         if (player.hasPermission("shssbwarpsgui.admin.editothers")) {
             return true;
         }
-        SuperiorPlayer superiorPlayer = SuperiorSkyblockAPI.getPlayers().getSuperiorPlayer(player);
-        Island own = superiorPlayer == null ? null : superiorPlayer.getIsland();
+        Island own = islandOf(player.getUniqueId());
         return own != null && own.getUniqueId().equals(island.getUniqueId());
     }
 

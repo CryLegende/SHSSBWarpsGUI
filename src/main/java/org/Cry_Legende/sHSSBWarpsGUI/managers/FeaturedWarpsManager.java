@@ -1,15 +1,15 @@
 package org.Cry_Legende.sHSSBWarpsGUI.managers;
 
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
-import org.Cry_Legende.sHSSBWarpsGUI.config.ConfigManager;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.ChatUtils;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.PlayerNames;
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.scheduler.BukkitRunnable;
-import org.bukkit.scheduler.BukkitTask; // Ajout de l'import BukkitTask
+import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
 import java.io.IOException;
@@ -26,6 +26,9 @@ public class FeaturedWarpsManager {
 
         void removed(UUID ownerUUID, String warpName);
 
+        /** Le warp a été renommé : sa mise en avant suit son nouveau nom. */
+        void renamed(UUID ownerUUID, String oldName, String newName);
+
         /** Une mise en avant est échue : un seul serveur la retire de la base et prévient le propriétaire. */
         void expired(FeaturedWarpEntry entry);
 
@@ -37,7 +40,7 @@ public class FeaturedWarpsManager {
     private final File featuredWarpsFile;
     private FileConfiguration featuredWarpsConfig;
     private final Set<FeaturedWarpEntry> featuredWarps = ConcurrentHashMap.newKeySet();
-    private BukkitTask expiryCheckTask; // Utiliser BukkitTask pour pouvoir l'annuler
+    private BukkitTask expiryCheckTask;
     private volatile Sink sink;
 
     public static class FeaturedWarpEntry {
@@ -141,7 +144,6 @@ public class FeaturedWarpsManager {
             .filter(Objects::nonNull)
             .filter(entry -> !entry.isExpired())
             .forEach(featuredWarps::add);
-        plugin.getLogger().info(featuredWarps.size() + " warps mis en avant (non expirés) chargés.");
     }
 
     public void saveFeaturedWarps() {
@@ -152,14 +154,13 @@ public class FeaturedWarpsManager {
             plugin.getLogger().warning("featuredWarpsConfig est null. Impossible de sauvegarder les warps mis en avant.");
             return; // Eviter NPE si le fichier n'a pas pu être chargé/créé
         }
+        // échues comprises : le chargement et la tâche d'expiration les retirent
         List<String> toSave = featuredWarps.stream()
-            // .filter(entry -> !entry.isExpired()) // On sauvegarde tout, le filtre se fait au chargement ou par la tâche
             .map(FeaturedWarpEntry::toSaveString)
             .collect(Collectors.toList());
         featuredWarpsConfig.set("featured-list", toSave);
         try {
             featuredWarpsConfig.save(featuredWarpsFile);
-            plugin.getLogger().info("Warps mis en avant sauvegardés.");
         } catch (IOException e) {
             plugin.getLogger().severe("Impossible de sauvegarder les warps mis en avant: " + e.getMessage());
         }
@@ -186,23 +187,24 @@ public class FeaturedWarpsManager {
     public void addFeaturedWarp(UUID ownerUUID, String warpName) {
         long durationMillis = plugin.getConfigManager().featuredDurationMillis;
         long expiryTimestamp;
-        if (durationMillis >= Long.MAX_VALUE / 2 || durationMillis <= 0) { // Vérification pour "permanent"
-            expiryTimestamp = Long.MAX_VALUE / 2; // Valeur spéciale pour permanent
+        if (durationMillis >= Long.MAX_VALUE / 2 || durationMillis <= 0) {
+            // durée « permanent »
+            expiryTimestamp = Long.MAX_VALUE / 2;
         } else {
             expiryTimestamp = System.currentTimeMillis() + durationMillis;
         }
 
         FeaturedWarpEntry existingEntry = findEntry(ownerUUID, warpName);
         if (existingEntry != null) {
-            existingEntry.expiryTimestamp = expiryTimestamp; // Mettre à jour l'expiration (prolongation)
-            plugin.getLogger().info("Mise à jour de l'expiration pour le warp mis en avant: " + warpName + " de " + ownerUUID);
+            existingEntry.expiryTimestamp = expiryTimestamp;
+            plugin.getLogger().info("Mise en avant prolongée : warp " + warpName + " de " + ownerUUID + ".");
         } else {
             featuredWarps.add(new FeaturedWarpEntry(ownerUUID, warpName, expiryTimestamp));
-            plugin.getLogger().info("Nouveau warp mis en avant ajouté: " + warpName + " de " + ownerUUID);
+            plugin.getLogger().info("Warp mis en avant : " + warpName + " de " + ownerUUID + ".");
         }
         Sink network = sink;
         if (network == null) {
-            saveFeaturedWarps(); // Sauvegarder après modification
+            saveFeaturedWarps();
         } else {
             network.saved(ownerUUID, existingEntry != null ? existingEntry.warpName : warpName, expiryTimestamp);
         }
@@ -211,7 +213,7 @@ public class FeaturedWarpsManager {
     public void removeFeaturedWarp(UUID ownerUUID, String warpName) {
         boolean removed = featuredWarps.removeIf(entry -> entry.ownerUUID.equals(ownerUUID) && entry.warpName.equalsIgnoreCase(warpName));
         if (removed) {
-            plugin.getLogger().info("Warp mis en avant retiré: " + warpName + " de " + ownerUUID);
+            plugin.getLogger().info("Mise en avant retirée : warp " + warpName + " de " + ownerUUID + ".");
             Sink network = sink;
             if (network == null) {
                 saveFeaturedWarps();
@@ -221,7 +223,27 @@ public class FeaturedWarpsManager {
         }
     }
 
-    public Set<FeaturedWarpEntry> getFeaturedWarps() { // Retourne les non-expirés
+    /**
+     * Le warp a été renommé : sa mise en avant (payée) passe au nouveau nom, avec la même échéance. Une mise en avant
+     * restée au nouveau nom (ancien warp supprimé du même nom) est remplacée.
+     */
+    public void rename(UUID ownerUUID, String oldName, String newName) {
+        FeaturedWarpEntry entry = findEntry(ownerUUID, oldName);
+        if (entry != null) {
+            featuredWarps.removeIf(e -> e.ownerUUID.equals(ownerUUID)
+                && (e.warpName.equalsIgnoreCase(oldName) || e.warpName.equalsIgnoreCase(newName)));
+            featuredWarps.add(new FeaturedWarpEntry(ownerUUID, newName, entry.expiryTimestamp));
+        }
+        Sink network = sink;
+        if (network != null) {
+            network.renamed(ownerUUID, oldName, newName);
+        } else if (entry != null) {
+            saveFeaturedWarps();
+        }
+    }
+
+    /** Mises en avant non échues. */
+    public Set<FeaturedWarpEntry> getFeaturedWarps() {
         return featuredWarps.stream().filter(e -> !e.isExpired()).collect(Collectors.toSet());
     }
 
@@ -248,21 +270,18 @@ public class FeaturedWarpsManager {
         OfflinePlayer owner = Bukkit.getOfflinePlayer(ownerUUID);
         String ownerName = PlayerNames.of(owner, ownerUUID.toString().substring(0, 6));
 
-        // Préparer les placeholders pour le message
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("%warp_name%", warpName);
         placeholders.put("%owner_name%", ownerName);
-        // Pas besoin de %duration% ou %cost% ici car c'est un message d'expiration
 
-        String message = plugin.getConfigManager().msgFeatureExpired; // Obtenir le template du message
-        message = ChatUtils.setPlaceholders(owner, message); // Appliquer PAPI au template
-        // Appliquer nos placeholders custom après PAPI
+        // PlaceholderAPI sur le modèle, puis les placeholders du plugin (un nom de warp ne passe jamais par PlaceholderAPI)
+        String message = ChatUtils.setPlaceholders(owner, plugin.getConfigManager().msgFeatureExpired);
         for (Map.Entry<String, String> pEntry : placeholders.entrySet()) {
             message = message.replace(pEntry.getKey(), pEntry.getValue());
         }
 
         if (log) {
-            plugin.getLogger().info(ChatUtils.color(message)); // Log pour admin
+            plugin.getLogger().info(ChatColor.stripColor(ChatUtils.color(message)));
         }
         if (owner.isOnline() && owner.getPlayer() != null) {
             ChatUtils.sendMessage(owner.getPlayer(), message);
@@ -272,10 +291,8 @@ public class FeaturedWarpsManager {
     private class ExpiryCheckTask extends BukkitRunnable {
         @Override
         public void run() {
-            plugin.getLogger().fine("Vérification des warps mis en avant expirés...");
             Set<FeaturedWarpEntry> toRemove = new HashSet<>();
             boolean changed = false;
-            // Itérer sur une copie pour permettre la modification pendant l'itération
             for (FeaturedWarpEntry entry : new HashSet<>(featuredWarps)) {
                 if (entry.isExpired()) {
                     toRemove.add(entry);
@@ -289,13 +306,8 @@ public class FeaturedWarpsManager {
                 }
             }
             if (changed) {
-                plugin.getLogger().info(toRemove.size() + " warp(s) mis en avant ont expiré et ont été retirés.");
                 featuredWarps.removeAll(toRemove);
                 saveFeaturedWarps();
-                // Un refresh du GUI global pourrait être utile ici si des joueurs ont le menu ouvert
-                // Mais cela peut être lourd. Pour l'instant, le GUI se met à jour à la prochaine ouverture/changement de page.
-            } else {
-                plugin.getLogger().fine("Aucun warp mis en avant n'a expiré.");
             }
         }
     }

@@ -1,7 +1,9 @@
 package org.Cry_Legende.sHSSBWarpsGUI.gui;
 
+import com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp;
 import org.Cry_Legende.sHSSBWarpsGUI.NomsJeu;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
+import org.Cry_Legende.sHSSBWarpsGUI.commands.IslandCommand;
 import org.Cry_Legende.sHSSBWarpsGUI.config.ConfiguredItem;
 import org.Cry_Legende.sHSSBWarpsGUI.config.GuiConfig;
 import org.Cry_Legende.sHSSBWarpsGUI.config.ItemConfig;
@@ -24,7 +26,6 @@ import org.bukkit.persistence.PersistentDataType;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -70,14 +71,15 @@ public abstract class BaseGUI implements InventoryHolder {
     }
 
     protected void createAndFillInventory() {
-        Map<String, String> titlePlaceholders = new HashMap<>();
-        if (this instanceof PlayerSpecificWarpsGUI && ((PlayerSpecificWarpsGUI) this).getWarpOwnerOffline() != null) {
-            OfflinePlayer warpOwner = ((PlayerSpecificWarpsGUI) this).getWarpOwnerOffline();
-            titlePlaceholders.put("%target_player_name%", PlayerNames.of(warpOwner, plugin.getConfigManager().text("placeholders.unknown-player")));
-        }
-        String title = parsePlaceholders(guiConfig.title, viewer, titlePlaceholders);
+        String title = parsePlaceholders(guiConfig.title, viewer, null);
         inventory = Bukkit.createInventory(this, guiConfig.size, ChatUtils.color(title));
+        fillStaticItems();
+        fillDynamicItems();
+        updateNavigationButtonsState();
+    }
 
+    /** Objets fixes du menu (cadre, boutons) dans l'inventaire déjà créé. */
+    protected void fillStaticItems() {
         if (guiConfig.staticItems != null) {
             for (ConfiguredItem configuredItem : guiConfig.staticItems) {
                 if (configuredItem.itemConfig == null) continue;
@@ -93,8 +95,6 @@ public abstract class BaseGUI implements InventoryHolder {
                 }
             }
         }
-        fillDynamicItems();
-        updateNavigationButtonsState();
     }
 
     protected void fillDynamicItems() {
@@ -129,14 +129,10 @@ public abstract class BaseGUI implements InventoryHolder {
                     guiConfig.featuredDynamicItemTemplate : guiConfig.dynamicItemTemplate;
 
                 if (baseItemCfg == null) {
-                    plugin.getLogger().severe("ERREUR: Template d'item dynamique (baseItemCfg) est NULL pour " + guiConfig.title +
-                        ". Type: " + (isFeatured ? "featured" : "normal") + ". Vérifiez config.");
+                    plugin.getLogger().severe("Modèle d'objet dynamique absent pour le menu " + guiConfig.title + " ("
+                        + (isFeatured ? "featured-dynamic-item-template" : "dynamic-item-template") + "), vérifiez config.yml.");
                     continue;
                 }
-                plugin.getLogger().fine("[BaseGUI Debug] FillDynamicItems - GUI: " + guiConfig.title +
-                    " | Context: " + (placeholderContext != null ? PlayerNames.of(placeholderContext) : "null") +
-                    " | Template Material: " + baseItemCfg.materialString +
-                    " | Action: " + baseItemCfg.action + " | Featured: " + isFeatured);
 
                 ItemStack displayItem = createDynamicItem(itemData, placeholderContext, baseItemCfg);
                 inventory.setItem(actualSlotInGui, displayItem);
@@ -147,8 +143,7 @@ public abstract class BaseGUI implements InventoryHolder {
     protected OfflinePlayer determineContextForDynamicItem(Object itemData) {
         if (itemData instanceof WarpManager.PlayerWarpData) {
             return ((WarpManager.PlayerWarpData) itemData).getOwner();
-        } else if (itemData instanceof com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp) {
-            com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp iw = (com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp) itemData;
+        } else if (itemData instanceof IslandWarp iw) {
             if (iw.getIsland() != null && iw.getIsland().getOwner() != null) {
                 return Bukkit.getOfflinePlayer(iw.getIsland().getOwner().getUniqueId());
             }
@@ -160,8 +155,7 @@ public abstract class BaseGUI implements InventoryHolder {
         if (itemData instanceof WarpManager.PlayerWarpData) {
             WarpManager.PlayerWarpData pwd = (WarpManager.PlayerWarpData) itemData;
             return pwd.getWarps().stream().anyMatch(w -> plugin.getFeaturedWarpsManager().isFeatured(pwd.getOwner().getUniqueId(), w.getName()));
-        } else if (itemData instanceof com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp) {
-            com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp iw = (com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp) itemData;
+        } else if (itemData instanceof IslandWarp iw) {
             if (iw.getIsland() != null && iw.getIsland().getOwner() != null) {
                 return plugin.getFeaturedWarpsManager().isFeatured(iw.getIsland().getOwner().getUniqueId(), iw.getName());
             }
@@ -340,16 +334,17 @@ public abstract class BaseGUI implements InventoryHolder {
         }
     }
 
+    /**
+     * Bouton retour : le menu d'où vient le joueur. Les warps d'un joueur ouverts directement (/is warp, /is warps
+     * &lt;pseudo&gt;, un classement) reviennent à la liste des warps de tous les joueurs.
+     */
     public void goBack() {
         if (previousGui != null) {
             previousGui.open();
+        } else if (!(this instanceof MainWarpsGUI) && viewer.hasPermission("shssbwarpsgui.use")) {
+            new IslandCommand(plugin).openMainGui(viewer);
         } else {
-            if (this instanceof MainWarpsGUI) {
-                viewer.closeInventory();
-            } else {
-                plugin.getLogger().warning("Tentative de retour en arrière sans GUI précédent pour " + this.getClass().getSimpleName() + " (viewer: " + viewer.getName() + "), fermeture.");
-                viewer.closeInventory();
-            }
+            viewer.closeInventory();
         }
     }
 

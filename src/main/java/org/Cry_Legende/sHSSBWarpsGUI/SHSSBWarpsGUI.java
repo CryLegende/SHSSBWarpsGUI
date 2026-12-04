@@ -13,8 +13,10 @@ import org.Cry_Legende.sHSSBWarpsGUI.dialog.WarpDialogs;
 import org.Cry_Legende.sHSSBWarpsGUI.gui.GuiListener;
 import org.Cry_Legende.sHSSBWarpsGUI.hooks.PAPIHook;
 import org.Cry_Legende.sHSSBWarpsGUI.hooks.VaultHook;
-import org.Cry_Legende.sHSSBWarpsGUI.managers.FavoritesManager; // Import ajouté
+import org.Cry_Legende.sHSSBWarpsGUI.managers.FavoritesManager;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.FeaturedWarpsManager;
+import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpArrivals;
+import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpCleanup;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpManager;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpVisitManager;
 import org.Cry_Legende.sHSSBWarpsGUI.network.NetworkLink;
@@ -23,10 +25,14 @@ import org.Cry_Legende.sHSSBWarpsGUI.network.ShNetworkLink;
 import org.Cry_Legende.sHSSBWarpsGUI.network.WarpDatabase;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.PlayerChatInput;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.permissions.Permission;
+import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
@@ -54,7 +60,9 @@ public class SHSSBWarpsGUI extends JavaPlugin {
     private WarpManager warpManager;
     private WarpVisitManager warpVisitManager;
     private FeaturedWarpsManager featuredWarpsManager;
-    private FavoritesManager favoritesManager; // Variable ajoutée
+    private FavoritesManager favoritesManager;
+    private WarpCleanup warpCleanup;
+    private WarpArrivals warpArrivals;
     private VaultHook vaultHook;
     private PAPIHook papiHook;
     private GuiListener guiListenerInstance;
@@ -69,15 +77,14 @@ public class SHSSBWarpsGUI extends JavaPlugin {
     @Override
     public void onEnable() {
         instance = this;
+        registerPermissions();
 
-        // Dépendance obligatoire
         if (Bukkit.getPluginManager().getPlugin("SuperiorSkyblock2") == null) {
             getLogger().severe("SuperiorSkyblock2 n'est pas trouvé ! Le plugin va se désactiver.");
             Bukkit.getPluginManager().disablePlugin(this);
             return;
         }
 
-        // Initialisation des managers et services
         this.configManager = new ConfigManager(this);
         try {
             config = loadConfigFile();
@@ -96,19 +103,53 @@ public class SHSSBWarpsGUI extends JavaPlugin {
         configManager.loadConfigs();
 
         this.featuredWarpsManager = new FeaturedWarpsManager(this, new File(getDataFolder(), "featured_warps.yml"));
-
-        // Initialisation du gestionnaire de favoris
         this.favoritesManager = new FavoritesManager(this);
-
         this.warpManager = new WarpManager(this);
         this.warpVisitManager = new WarpVisitManager(this);
+        this.warpCleanup = new WarpCleanup(this);
+        this.warpArrivals = new WarpArrivals(this);
 
-        // Configuration des hooks et enregistrement des composants
         setupHooks();
         registerCommands();
         registerListeners();
         enableNetwork();
+        warpCleanup.start();
+        warpArrivals.start();
+        closeMenus(true);
+    }
 
+    /**
+     * Déclare au serveur les permissions de plugin.yml qu'il ne connaît pas : un chargement à chaud (plugman load) ne
+     * les enregistre pas, et une permission « default: true » serait alors refusée aux joueurs. Rien à un démarrage normal.
+     */
+    private void registerPermissions() {
+        PluginManager pm = getServer().getPluginManager();
+        int added = 0;
+        for (Permission permission : getPluginMeta().getPermissions()) {
+            if (pm.getPermission(permission.getName()) == null) {
+                pm.addPermission(permission);
+                added++;
+            }
+        }
+        if (added > 0) {
+            getLogger().info(added + " permission(s) déclarée(s) au serveur, absentes après un chargement à chaud.");
+        }
+    }
+
+    /**
+     * Ferme les menus du plugin ouverts par les joueurs. Au déchargement : un menu resté ouvert ne serait plus protégé
+     * et ses objets (icônes des warps comprises) pourraient être pris. Au chargement ({@code stale} vrai) : ferme ceux
+     * d'une version précédente du plugin restés ouverts après un rechargement à chaud.
+     */
+    private void closeMenus(boolean stale) {
+        String ours = SHSSBWarpsGUI.class.getPackageName() + ".";
+        for (Player player : getServer().getOnlinePlayers()) {
+            InventoryHolder holder = player.getOpenInventory().getTopInventory().getHolder(false);
+            if (holder != null && holder.getClass().getName().startsWith(ours)
+                && (!stale || holder.getClass().getClassLoader() != getClassLoader())) {
+                player.closeInventory();
+            }
+        }
     }
 
     /**
@@ -140,16 +181,24 @@ public class SHSSBWarpsGUI extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (configManager != null) {
+            closeMenus(false);
+        }
+        if (warpCleanup != null) {
+            warpCleanup.stop();
+        }
+        if (warpArrivals != null) {
+            warpArrivals.stop();
+        }
         // Écritures en base terminées d'abord : les sauvegardes de fichiers ci-dessous ne font rien en mode réseau
         if (network != null) {
             network.stop();
         }
-        // Sauvegarde des données et arrêt des tâches
         if (featuredWarpsManager != null) {
             featuredWarpsManager.saveFeaturedWarps();
             featuredWarpsManager.stopExpiryCheckTask();
         }
-        if (favoritesManager != null) { // Sauvegarde des favoris
+        if (favoritesManager != null) {
             favoritesManager.saveFavorites();
         }
         if (warpVisitManager != null) {
@@ -172,13 +221,11 @@ public class SHSSBWarpsGUI extends JavaPlugin {
     private void setupHooks() {
         this.vaultHook = new VaultHook(this);
         if (!vaultHook.setupEconomy()) {
-            getLogger().warning("Vault n'a pas pu être hook ou aucune économie n'a été trouvée.");
-        } else {
+            getLogger().warning("Aucune économie trouvée par Vault : la mise en avant payante et les warps payants sont refusés.");
         }
 
         this.papiHook = new PAPIHook();
-        if (papiHook.isEnabled()) {
-        } else {
+        if (!papiHook.isEnabled()) {
             getLogger().info("PlaceholderAPI non détecté.");
         }
     }
@@ -321,8 +368,12 @@ public class SHSSBWarpsGUI extends JavaPlugin {
         return featuredWarpsManager;
     }
 
-    public FavoritesManager getFavoritesManager() { // Getter ajouté
+    public FavoritesManager getFavoritesManager() {
         return favoritesManager;
+    }
+
+    public WarpCleanup getWarpCleanup() {
+        return warpCleanup;
     }
 
     public VaultHook getVaultHook() {
@@ -362,15 +413,30 @@ public class SHSSBWarpsGUI extends JavaPlugin {
 
     /**
      * Téléporte le joueur au warp : téléportation de SuperiorSkyblock2, ou, avec SHNetwork, envoi vers le serveur qui
-     * héberge l'île du warp.
+     * héberge l'île du warp. {@code arrival} (visite comptée, son d'arrivée) est lancé quand le joueur arrive, ou quand
+     * il part vers l'autre serveur ; jamais si la téléportation est annulée.
      */
-    public void warpTo(SuperiorPlayer sPlayer, Island island, IslandWarp warp) {
+    public void warpTo(SuperiorPlayer sPlayer, Island island, IslandWarp warp, Runnable arrival) {
         NetworkWarps warps = network;
         if (warps == null) {
-            island.warpPlayer(sPlayer, warp.getName());
+            warpHere(sPlayer, island, warp, arrival);
         } else {
-            warps.warp(sPlayer, island, warp);
+            warps.warp(sPlayer, island, warp, arrival);
         }
+    }
+
+    /**
+     * Téléportation de SuperiorSkyblock2 : prix du warp, délai annulé si le joueur bouge (avec ses messages), contrôle de
+     * sécurité de l'emplacement. {@code arrival} est lancé à l'arrivée du joueur au warp.
+     */
+    public void warpHere(SuperiorPlayer sPlayer, Island island, IslandWarp warp, Runnable arrival) {
+        Player player = sPlayer.asPlayer();
+        if (player != null && arrival != null) {
+            Location target = warp.getLocation();
+            long warmup = Math.max(0L, getSuperiorSkyblock().getSettings().getWarpsWarmup());
+            warpArrivals.expect(player, target, warmup + 30_000L, arrival);
+        }
+        island.warpPlayer(sPlayer, warp.getName());
     }
 
     public SuperiorSkyblock getSuperiorSkyblock() {

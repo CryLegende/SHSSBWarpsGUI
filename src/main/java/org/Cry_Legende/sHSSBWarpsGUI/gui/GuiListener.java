@@ -1,7 +1,5 @@
 package org.Cry_Legende.sHSSBWarpsGUI.gui;
 
-import org.Cry_Legende.sHSSBWarpsGUI.commands.IslandCommand;
-import com.bgsoftware.superiorskyblock.api.SuperiorSkyblockAPI;
 import com.bgsoftware.superiorskyblock.api.island.Island;
 import com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp;
 import com.bgsoftware.superiorskyblock.api.wrappers.SuperiorPlayer;
@@ -12,10 +10,10 @@ import org.Cry_Legende.sHSSBWarpsGUI.utils.ChatUtils;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.ItemStackBuilder;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.PlayerChatInput;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.PlayerNames;
+import org.Cry_Legende.sHSSBWarpsGUI.utils.WarpRules;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
-import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -26,11 +24,8 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.scheduler.BukkitRunnable;
 
-import java.text.SimpleDateFormat;
 import java.util.*;
-import java.util.stream.Collectors;
 
 public class GuiListener implements Listener {
 
@@ -94,19 +89,18 @@ public class GuiListener implements Listener {
             baseGuiInstance = (BaseGUI) holder;
             currentGuiConfigFromBase = baseGuiInstance.guiConfig;
 
-            // --- GESTION DES FAVORIS (SHIFT-CLIC) ---
-            if (baseGuiInstance instanceof MainWarpsGUI && event.isShiftClick()) {
+            // shift-clic sur une tête de la liste : favori ajouté ou retiré dans le menu ouvert
+            if (baseGuiInstance instanceof MainWarpsGUI mainGui && event.isShiftClick()) {
                 String targetUUIDStr = baseGuiInstance.getItemPersistentData(clickedItem, BaseGUI.TARGET_PLAYER_UUID_KEY);
                 if (targetUUIDStr != null) {
                     try {
-                        UUID targetUUID = UUID.fromString(targetUUIDStr);
-                        handleFavoriteToggle(player, targetUUID);
+                        mainGui.toggleFavorite(player, UUID.fromString(targetUUIDStr));
                     } catch (IllegalArgumentException ignored) {
+                        // objet d'un autre plugin : rien à faire
                     }
-                    return; // Arrêt du traitement
+                    return;
                 }
             }
-            // ------------------------------------------
 
             if (currentGuiConfigFromBase != null && currentGuiConfigFromBase.staticItems != null) {
                 for (ConfiguredItem ci : currentGuiConfigFromBase.staticItems) {
@@ -296,7 +290,10 @@ public class GuiListener implements Listener {
         }
     }
 
-    /** Catégorie de la charte jouée au clic d'une action, ou null quand le résultat joue son propre son. */
+    /**
+     * Catégorie de la charte jouée au clic d'une action, ou null quand le résultat joue son propre son (ouverture des
+     * warps d'un joueur ou du menu de gestion, téléportation : son de navigation, d'arrivée ou de refus selon le cas).
+     */
     private static String clickSoundCategory(String action, ClickType click) {
         switch (action.toUpperCase()) {
             case "PREVIOUS_PAGE":
@@ -305,7 +302,6 @@ public class GuiListener implements Listener {
             case "BACK_TO_MAIN_WARPS_GUI":
             case "BACK_FROM_CONFIRM_TO_PREVIOUS":
             case "CLOSE_GUI":
-            case "OPEN_PLAYER_WARPS":
             case "COMMAND":
             case "DELETE_WARP_CONFIRM":
             case "MANAGE_WARP_FEATURE":
@@ -313,35 +309,9 @@ public class GuiListener implements Listener {
             case "EDIT_WARP_NAME":
             case "EDIT_WARP_DESCRIPTION":
                 return "navigation";
-            case "TELEPORT_TO_WARP":
-                // clic droit : menu de gestion ; clic gauche : la téléportation joue son son
-                return click == ClickType.RIGHT ? "navigation" : null;
             default:
                 return null;
         }
-    }
-
-    private void handleFavoriteToggle(Player player, UUID targetUUID) {
-        if (player.getUniqueId().equals(targetUUID)) {
-            ChatUtils.sendMessage(player, plugin.getConfigManager().text("messages.favorite-self"));
-            return;
-        }
-
-        boolean isFav = plugin.getFavoritesManager().isFavorite(player.getUniqueId(), targetUUID);
-
-        if (isFav) {
-            plugin.getFavoritesManager().toggleFavorite(player.getUniqueId(), targetUUID);
-            ChatUtils.sendMessage(player, plugin.getConfigManager().msgFavoriteRemoved);
-        } else {
-            if (plugin.getFavoritesManager().canAddFavorite(player.getUniqueId())) {
-                plugin.getFavoritesManager().toggleFavorite(player.getUniqueId(), targetUUID);
-                ChatUtils.sendMessage(player, plugin.getConfigManager().msgFavoriteAdded);
-            } else {
-                ChatUtils.sendMessage(player, plugin.getConfigManager().msgFavoriteFull);
-                return;
-            }
-        }
-        new IslandCommand(plugin).openMainGui(player);
     }
 
     private Object findDataForDynamicSlot(BaseGUI gui, int rawSlot) {
@@ -367,129 +337,126 @@ public class GuiListener implements Listener {
     }
 
     private void handleOpenManageWarpGUI(Player player, ItemStack clickedWarpItem, PlayerSpecificWarpsGUI previousWarpListGui) {
-        String ownerUUIDStr = previousWarpListGui.getItemPersistentData(clickedWarpItem, BaseGUI.WARP_OWNER_KEY);
+        ConfigManager cfgMgr = plugin.getConfigManager();
+        UUID ownerUUID = uuid(previousWarpListGui.getItemPersistentData(clickedWarpItem, BaseGUI.WARP_OWNER_KEY));
         String warpNameStr = previousWarpListGui.getItemPersistentData(clickedWarpItem, BaseGUI.WARP_NAME_KEY);
-
-        if (ownerUUIDStr != null && warpNameStr != null) {
-            UUID ownerUUID = UUID.fromString(ownerUUIDStr);
-            if (!player.getUniqueId().equals(ownerUUID) && !player.hasPermission("shssbwarpsgui.admin.editothers")) {
-                ChatUtils.sendMessage(player, plugin.getConfigManager().msgNotYourWarp.replace("%warp_name%", warpNameStr));
-                return;
-            }
-            SuperiorPlayer ssbOwner = SuperiorSkyblockAPI.getPlayers().getSuperiorPlayer(ownerUUID);
-            if (ssbOwner != null && ssbOwner.getIsland() != null) {
-                IslandWarp warpToManage = ssbOwner.getIsland().getWarp(warpNameStr);
-                if (warpToManage != null) {
-                    new ManageWarpGUI(plugin, player, warpToManage, previousWarpListGui).open();
-                } else {
-                    ChatUtils.sendMessage(player, plugin.getConfigManager().msgWarpNotFound.replace("%warp_name%", warpNameStr));
-                }
-            } else {
-                ChatUtils.sendMessage(player, plugin.getConfigManager().msgIslandNotFound);
-            }
-        } else {
-            ChatUtils.sendMessage(player, plugin.getConfigManager().msgGenericError);
+        if (ownerUUID == null || warpNameStr == null) {
+            ChatUtils.sendMessage(player, cfgMgr.msgGenericError);
+            cfgMgr.play(player, "refus");
+            return;
         }
+        Island island = WarpRules.islandOf(ownerUUID);
+        if (island == null) {
+            ChatUtils.sendMessage(player, cfgMgr.msgIslandNotFound);
+            cfgMgr.play(player, "refus");
+            return;
+        }
+        if (!WarpRules.canManage(player, island)) {
+            ChatUtils.sendMessage(player, cfgMgr.msgNotYourWarp.replace("%warp_name%", warpNameStr));
+            cfgMgr.play(player, "refus");
+            return;
+        }
+        IslandWarp warpToManage = island.getWarp(warpNameStr);
+        if (warpToManage == null) {
+            ChatUtils.sendMessage(player, cfgMgr.msgWarpNotFound.replace("%warp_name%", warpNameStr));
+            cfgMgr.play(player, "refus");
+            return;
+        }
+        cfgMgr.play(player, "navigation");
+        new ManageWarpGUI(plugin, player, warpToManage, previousWarpListGui).open();
     }
 
     private void handleOpenPlayerWarps(Player player, ItemStack clickedItem, BaseGUI currentGui) {
-        String ownerUUIDString = currentGui.getItemPersistentData(clickedItem, BaseGUI.TARGET_PLAYER_UUID_KEY);
-        if (ownerUUIDString == null) return;
+        ConfigManager cfgMgr = plugin.getConfigManager();
+        UUID ownerUUID = uuid(currentGui.getItemPersistentData(clickedItem, BaseGUI.TARGET_PLAYER_UUID_KEY));
+        if (ownerUUID == null) return;
 
-        UUID ownerUUID = UUID.fromString(ownerUUIDString);
-        OfflinePlayer warpOwner = Bukkit.getOfflinePlayer(ownerUUID);
-        SuperiorPlayer ssbOwner = SuperiorSkyblockAPI.getPlayers().getSuperiorPlayer(ownerUUID);
-
-        if (ssbOwner == null || ssbOwner.getIsland() == null) {
-            ChatUtils.sendMessage(player, plugin.getConfigManager().msgIslandNotFound);
+        Island island = WarpRules.ownedIsland(ownerUUID);
+        if (island == null) {
+            ChatUtils.sendMessage(player, cfgMgr.text("messages.island-no-longer-accessible"));
+            cfgMgr.play(player, "refus");
             return;
         }
-
-        Island island = ssbOwner.getIsland();
-        List<IslandWarp> warps = new ArrayList<>(island.getIslandWarps().values());
-
-        if (!player.getUniqueId().equals(ownerUUID)) {
-            warps = warps.stream().filter(w -> !w.hasPrivateFlag()).collect(Collectors.toList());
-        }
-
+        List<IslandWarp> warps = WarpRules.visibleWarps(player, island);
         if (warps.isEmpty()) {
-            ChatUtils.sendMessage(player, plugin.getConfigManager().text("messages.no-accessible-warps"));
+            ChatUtils.sendMessage(player, cfgMgr.text("messages.no-accessible-warps"));
+            cfgMgr.play(player, "refus");
             return;
         }
-
-        new PlayerSpecificWarpsGUI(plugin, player, warpOwner, warps, currentGui).open();
+        cfgMgr.play(player, "navigation");
+        new PlayerSpecificWarpsGUI(plugin, player, Bukkit.getOfflinePlayer(ownerUUID), warps, currentGui).open();
     }
 
     private void handleTeleportWarp(Player player, ItemStack clickedItem, BaseGUI guiContext) {
-        String ownerUUIDString = guiContext.getItemPersistentData(clickedItem, BaseGUI.WARP_OWNER_KEY);
+        UUID ownerUUID = uuid(guiContext.getItemPersistentData(clickedItem, BaseGUI.WARP_OWNER_KEY));
         String warpName = guiContext.getItemPersistentData(clickedItem, BaseGUI.WARP_NAME_KEY);
-        handleTeleportWarpLogic(player, ownerUUIDString != null ? UUID.fromString(ownerUUIDString) : null, warpName, guiContext);
+        handleTeleportWarpLogic(player, ownerUUID, warpName);
     }
 
-    private void handleTeleportWarpLogic(Player player, UUID ownerUUID, String warpName, BaseGUI guiContext) {
+    /**
+     * Clic gauche sur un warp : warp privé (réservé aux membres de l'île), île fermée ou joueur banni sont refusés ; sinon
+     * la téléportation de SuperiorSkyblock2 part, avec son délai annulé si le joueur bouge. La visite est comptée et le
+     * son d'arrivée joué quand le joueur arrive au warp.
+     */
+    private void handleTeleportWarpLogic(Player player, UUID ownerUUID, String warpName) {
         ConfigManager cfgMgr = plugin.getConfigManager();
         if (ownerUUID == null || warpName == null) {
             ChatUtils.sendMessage(player, cfgMgr.msgGenericError);
             cfgMgr.play(player, "refus");
             return;
         }
-        SuperiorPlayer ssbOwner = SuperiorSkyblockAPI.getPlayers().getSuperiorPlayer(ownerUUID);
-        if (ssbOwner == null || ssbOwner.getIsland() == null) {
+        Island island = WarpRules.islandOf(ownerUUID);
+        if (island == null) {
             ChatUtils.sendMessage(player, cfgMgr.msgIslandNotFound);
             cfgMgr.play(player, "refus");
             return;
         }
-        Island island = ssbOwner.getIsland();
         IslandWarp targetWarp = island.getWarp(warpName);
         if (targetWarp == null) {
             ChatUtils.sendMessage(player, cfgMgr.msgWarpNotFound.replace("%warp_name%", warpName));
             cfgMgr.play(player, "refus");
             return;
         }
-
-        if (targetWarp.hasPrivateFlag() && !player.getUniqueId().equals(ownerUUID) && !player.hasPermission("superior.admin.bypass")) {
+        SuperiorPlayer sPlayer = WarpRules.known(player.getUniqueId());
+        if (sPlayer == null) {
+            ChatUtils.sendMessage(player, cfgMgr.msgGenericError);
+            cfgMgr.play(player, "refus");
+            return;
+        }
+        boolean bypass = player.hasPermission("superior.admin.bypass");
+        boolean member = island.isMember(sPlayer);
+        if (targetWarp.hasPrivateFlag() && !member && !bypass) {
             ChatUtils.sendMessage(player, cfgMgr.text("messages.warp-private"));
             cfgMgr.play(player, "refus");
             return;
         }
-
-        SuperiorPlayer sPlayer = SuperiorSkyblockAPI.getPlayers().getSuperiorPlayer(player);
-        if (sPlayer != null) {
-            if (island.isLocked() && !island.isMember(sPlayer) && !player.hasPermission("superior.admin.bypass")) {
-                ChatUtils.sendMessage(player, cfgMgr.text("messages.island-locked"));
-                cfgMgr.play(player, "refus");
-                return;
-            }
-            if (island.isBanned(sPlayer) && !player.hasPermission("superior.admin.bypass")) {
-                ChatUtils.sendMessage(player, cfgMgr.text("messages.island-banned"));
-                cfgMgr.play(player, "refus");
-                return;
-            }
+        if (island.isLocked() && !member && !bypass) {
+            ChatUtils.sendMessage(player, cfgMgr.text("messages.island-locked"));
+            cfgMgr.play(player, "refus");
+            return;
+        }
+        if (island.isBanned(sPlayer) && !bypass) {
+            ChatUtils.sendMessage(player, cfgMgr.text("messages.island-banned"));
+            cfgMgr.play(player, "refus");
+            return;
         }
 
-        plugin.getWarpVisitManager().incrementVisitCount(player, targetWarp);
+        player.closeInventory();
+        plugin.warpTo(sPlayer, island, targetWarp, () -> {
+            plugin.getWarpVisitManager().incrementVisitCount(player, targetWarp);
+            cfgMgr.play(player, "teleportation");
+        });
+    }
 
-        if (sPlayer != null) {
-            long warmupMillis = SuperiorSkyblockAPI.getSuperiorSkyblock().getSettings().getWarpsWarmup();
-            long warmupSeconds = warmupMillis / 1000;
-
-            if (warmupMillis > 0 && !player.hasPermission("superior.admin.bypass.warmup")) {
-                ChatUtils.sendMessage(player, cfgMgr.msgTeleportWarmup.replace("%time%", String.valueOf(warmupSeconds)));
-                player.closeInventory();
-                new BukkitRunnable() {
-                    @Override
-                    public void run() {
-                        if (player.isOnline() && sPlayer.asPlayer().isOnline()) {
-                            plugin.warpTo(sPlayer, island, targetWarp);
-                            cfgMgr.play(player, "teleportation");
-                        }
-                    }
-                }.runTaskLater(plugin, warmupMillis / 50);
-            } else {
-                plugin.warpTo(sPlayer, island, targetWarp);
-                cfgMgr.play(player, "teleportation");
-                player.closeInventory();
-            }
+    /** UUID écrit sur un objet du menu, ou null. */
+    private static UUID uuid(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        try {
+            return UUID.fromString(raw);
+        } catch (IllegalArgumentException e) {
+            return null;
         }
     }
 
@@ -503,13 +470,13 @@ public class GuiListener implements Listener {
 
         String ownerUUIDString = currentWarpListOrManageGui.getItemPersistentData(clickedWarpItem, BaseGUI.WARP_OWNER_KEY);
         String warpName = currentWarpListOrManageGui.getItemPersistentData(clickedWarpItem, BaseGUI.WARP_NAME_KEY);
+        UUID ownerUUID = uuid(ownerUUIDString);
 
-        if (ownerUUIDString == null || warpName == null) {
+        if (ownerUUID == null || warpName == null) {
             ChatUtils.sendMessage(player, cfgMgr.msgGenericError);
             cfgMgr.play(player, "refus");
             return;
         }
-        UUID ownerUUID = UUID.fromString(ownerUUIDString);
 
         if (!player.getUniqueId().equals(ownerUUID) && !player.hasPermission("shssbwarpsgui.admin.featureothers")) {
             ChatUtils.sendMessage(player, cfgMgr.msgNoPermissionFeature);
@@ -528,14 +495,13 @@ public class GuiListener implements Listener {
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("%warp_name%", warpName);
         placeholders.put("%owner_name%", PlayerNames.of(warpOwner, cfgMgr.text("placeholders.unknown-player")));
-        placeholders.put("%cost%", String.format("%,.2f", cfgMgr.featuredCost));
+        placeholders.put("%cost%", ConfigManager.money(cfgMgr.featuredCost));
         placeholders.put("%feature_duration_formatted%", ConfigManager.formatDuration(cfgMgr.featuredDurationMillis, cfgMgr.featuredDurationFormat));
         String currency = plugin.getVaultHook().getEconomy() != null ? plugin.getVaultHook().getEconomy().currencyNamePlural() : "";
         placeholders.put("%vault_currency_name_plural%", currency != null ? currency : "");
 
         if (isCurrentlyFeatured && currentFeatureEntry != null) {
-            SimpleDateFormat sdf = new SimpleDateFormat(cfgMgr.featuredDateTimeFormat);
-            placeholders.put("%feature_expiry_date%", sdf.format(new Date(currentFeatureEntry.expiryTimestamp)));
+            placeholders.put("%feature_expiry_date%", cfgMgr.date(currentFeatureEntry.expiryTimestamp));
         } else {
             placeholders.put("%feature_expiry_date%", cfgMgr.text("placeholders.never"));
         }
@@ -597,35 +563,47 @@ public class GuiListener implements Listener {
         ConfigManager cfgMgr = plugin.getConfigManager();
         FeaturedWarpsManager fwm = plugin.getFeaturedWarpsManager();
 
-        String ownerUUIDString = previousGuiToList.getItemPersistentData(clickedItem, BaseGUI.WARP_OWNER_KEY);
         String warpName = previousGuiToList.getItemPersistentData(clickedItem, BaseGUI.WARP_NAME_KEY);
+        UUID ownerUUID = uuid(previousGuiToList.getItemPersistentData(clickedItem, BaseGUI.WARP_OWNER_KEY));
 
-        if (ownerUUIDString == null || warpName == null) {
+        if (ownerUUID == null || warpName == null) {
             ChatUtils.sendMessage(player, cfgMgr.msgGenericError);
             cfgMgr.play(player, "refus");
-            if (previousGuiToList != null) previousGuiToList.open();
-            else player.closeInventory();
+            previousGuiToList.open();
             return;
         }
-        UUID ownerUUID = UUID.fromString(ownerUUIDString);
         OfflinePlayer warpOwner = Bukkit.getOfflinePlayer(ownerUUID);
 
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("%warp_name%", warpName);
         placeholders.put("%owner_name%", PlayerNames.of(warpOwner, cfgMgr.text("placeholders.unknown-player")));
-        placeholders.put("%cost%", String.format("%,.2f", cfgMgr.featuredCost));
+        placeholders.put("%cost%", ConfigManager.money(cfgMgr.featuredCost));
         placeholders.put("%duration%", ConfigManager.formatDuration(cfgMgr.featuredDurationMillis, cfgMgr.featuredDurationFormat));
         String currency = plugin.getVaultHook().getEconomy() != null ? plugin.getVaultHook().getEconomy().currencyNamePlural() : "";
         placeholders.put("%vault_currency_name_plural%", currency != null ? currency : "");
         FeaturedWarpsManager.FeaturedWarpEntry currentEntry = fwm.getFeaturedEntry(ownerUUID, warpName);
         if (currentEntry != null && !currentEntry.isExpired()) {
-            SimpleDateFormat sdf = new SimpleDateFormat(cfgMgr.featuredDateTimeFormat);
-            placeholders.put("%feature_expiry_date%", sdf.format(new Date(currentEntry.expiryTimestamp)));
+            placeholders.put("%feature_expiry_date%", cfgMgr.date(currentEntry.expiryTimestamp));
         } else {
             placeholders.put("%feature_expiry_date%", cfgMgr.text("placeholders.not-available"));
         }
 
         if (isFeaturing) {
+            // le warp a pu disparaître ou devenir privé depuis l'ouverture du menu : un warp absent de la liste ne se paie pas
+            Island island = WarpRules.islandOf(ownerUUID);
+            IslandWarp warp = island == null ? null : island.getWarp(warpName);
+            if (warp == null) {
+                ChatUtils.sendMessage(player, cfgMgr.msgWarpNotFound.replace("%warp_name%", warpName));
+                cfgMgr.play(player, "refus");
+                previousGuiToList.open();
+                return;
+            }
+            if (warp.hasPrivateFlag()) {
+                ChatUtils.sendMessage(player, parsePlaceholdersForPlayer(cfgMgr.msgFeaturePrivateWarp, player, placeholders));
+                cfgMgr.play(player, "refus");
+                previousGuiToList.open();
+                return;
+            }
             if (currentEntry != null && !currentEntry.isExpired()) {
                 ChatUtils.sendMessage(player, parsePlaceholdersForPlayer(cfgMgr.msgAlreadyFeatured, player, placeholders));
                 cfgMgr.play(player, "refus");
@@ -672,14 +650,28 @@ public class GuiListener implements Listener {
         }
     }
 
+    /**
+     * PlaceholderAPI sur le modèle du message, ses placeholders du plugin masqués, puis ces placeholders : un nom de warp
+     * saisi par un joueur ne passe jamais par PlaceholderAPI.
+     */
     private String parsePlaceholdersForPlayer(String text, Player p, Map<String, String> customPlaceholders) {
         if (text == null) return "";
+        List<String> values = new ArrayList<>();
         String result = text;
         if (customPlaceholders != null) {
             for (Map.Entry<String, String> entry : customPlaceholders.entrySet()) {
-                result = result.replace(entry.getKey(), entry.getValue() != null ? entry.getValue() : "");
+                if (result.contains(entry.getKey())) {
+                    result = result.replace(entry.getKey(), "\u0000" + values.size() + "\u0000");
+                    values.add(entry.getValue() != null ? entry.getValue() : "");
+                }
             }
         }
-        return plugin.getPapiHook() != null ? plugin.getPapiHook().setPlaceholders(p, result) : result;
+        if (plugin.getPapiHook() != null && result.indexOf('%') >= 0) {
+            result = plugin.getPapiHook().setPlaceholders(p, result);
+        }
+        for (int i = 0; i < values.size(); i++) {
+            result = result.replace("\u0000" + i + "\u0000", values.get(i));
+        }
+        return result;
     }
 }

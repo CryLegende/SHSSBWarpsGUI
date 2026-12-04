@@ -2,7 +2,6 @@ package org.Cry_Legende.sHSSBWarpsGUI.hooks;
 
 import net.milkbowl.vault.economy.Economy;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
-import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.plugin.RegisteredServiceProvider;
 

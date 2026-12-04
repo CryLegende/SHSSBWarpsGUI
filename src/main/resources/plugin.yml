@@ -29,22 +29,19 @@ commands:
 
 permissions:
   shssbwarpsgui.use:
-    description: Ouvrir le menu des warps avec /is warps.
-    default: true
-  shssbwarpsgui.warps.list.all:
-    description: Permet de voir la liste de tous les warps avec /is warps.
+    description: Ouvrir la liste des warps de tous les joueurs avec /is warps.
     default: true
   shssbwarpsgui.warps.list.other:
-    description: Permet de voir les warps d'un autre joueur avec /is warps <pseudo>.
+    description: Voir les warps de l'île d'un autre joueur avec /is warps <pseudo>.
     default: true
   shssbwarpsgui.warp.self:
-    description: Permet de voir ses propres warps avec /is warp.
+    description: Voir les warps de son île avec /is warp.
     default: true
   shssbwarpsgui.warp.teleport:
-    description: Permet de se téléporter à ses propres warps avec /is warp <nom>.
+    description: Se téléporter à un warp de son île avec /is warp <nom>.
     default: true
   shssbwarpsgui.warp.edit:
-    description: Permet d'éditer ses warps avec /is editwarp.
+    description: Changer l'icône ou le nom d'un warp de son île avec /is editwarp.
     default: true
   shssbwarpsgui.admin:
     description: Toutes les sous-commandes de /shssbwarpsgui (reload, import, featured).
@@ -63,8 +60,8 @@ permissions:
     description: /shssbwarpsgui featured, liste les warps mis en avant.
     default: op
   shssbwarpsgui.admin.editothers:
-    description: Permet d'éditer les warps d'autres joueurs (via le GUI de gestion).
+    description: Voir et gérer les warps d'une autre île, warps privés compris (menu de gestion).
     default: op
   shssbwarpsgui.admin.featureothers:
-    description: Permet de mettre en avant ou de retirer la mise en avant du warp d'un autre joueur.
+    description: Mettre en avant le warp d'un autre joueur, ou retirer sa mise en avant.
     default: op

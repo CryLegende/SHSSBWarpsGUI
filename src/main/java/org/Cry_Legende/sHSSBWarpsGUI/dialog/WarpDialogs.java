@@ -122,7 +122,7 @@ public final class WarpDialogs {
             return;
         }
         String oldName = current.getName();
-        island.renameWarp(current, input);
+        WarpRules.rename(plugin, island, current, input);
         ChatUtils.sendMessage(player, cfgMgr.msgWarpRenamed
             .replace("%old_warp_name%", oldName)
             .replace("%new_warp_name%", input));

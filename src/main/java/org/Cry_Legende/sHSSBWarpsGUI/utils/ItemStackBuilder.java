@@ -11,10 +11,8 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 
-import java.util.ArrayList; // Pour lore vide
 import java.util.Collections; // Pour lore vide
 import java.util.List;
-import java.util.stream.Collectors;
 
 public class ItemStackBuilder {
     public ItemStack itemStack;

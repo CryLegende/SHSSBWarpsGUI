@@ -6,7 +6,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
-import org.bukkit.entity.Player;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -34,8 +33,12 @@ public class ChatUtils {
         return texts.stream().map(line -> setPlaceholders(player, line)).collect(Collectors.toList());
     }
 
+    /**
+     * Envoie un message déjà complété (codes &amp;). Il ne passe pas par PlaceholderAPI : il contient souvent un nom de warp
+     * ou un texte saisi par un joueur, qui ne doit jamais être lu comme un placeholder.
+     */
     public static void sendMessage(CommandSender sender, String message) {
         if (message == null || message.isEmpty()) return;
-        sender.sendMessage(color(setPlaceholders(sender instanceof Player ? (Player) sender : null, message)));
+        sender.sendMessage(color(message));
     }
 }

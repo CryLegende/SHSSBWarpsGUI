@@ -1,6 +1,5 @@
 package org.Cry_Legende.sHSSBWarpsGUI.gui;
 
-import com.bgsoftware.superiorskyblock.api.SuperiorSkyblockAPI;
 import com.bgsoftware.superiorskyblock.api.island.Island;
 import com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp;
 import com.bgsoftware.superiorskyblock.api.wrappers.SuperiorPlayer;
@@ -12,6 +11,8 @@ import org.Cry_Legende.sHSSBWarpsGUI.hooks.SkinHeads;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.FeaturedWarpsManager;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.ChatUtils;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.PlayerNames;
+import org.Cry_Legende.sHSSBWarpsGUI.utils.WarpIcons;
+import org.Cry_Legende.sHSSBWarpsGUI.utils.WarpRules;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -21,14 +22,24 @@ import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
-import java.text.SimpleDateFormat;
-import java.util.*;
-import java.util.stream.Collectors;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
+/**
+ * Warps d'une île : ceux que le joueur peut voir (les warps privés seulement pour les membres de l'île). Le menu est
+ * toujours ouvert au nom du chef de l'île, même par un membre : visites et mises en avant sont rangées à son nom.
+ */
 public class PlayerSpecificWarpsGUI extends BaseGUI {
 
     private final OfflinePlayer warpOwnerOffline;
 
+    /**
+     * @param warpOwner   chef de l'île
+     * @param previousGui menu de retour, ou null (menu ouvert par une commande : retour à la liste des warps)
+     */
     public PlayerSpecificWarpsGUI(SHSSBWarpsGUI plugin, Player viewer, OfflinePlayer warpOwner, List<IslandWarp> warps, BaseGUI previousGui) {
         super(plugin, viewer, plugin.getConfigManager().playerWarpsGuiConfig, warps, previousGui);
         this.warpOwnerOffline = warpOwner;
@@ -46,15 +57,14 @@ public class PlayerSpecificWarpsGUI extends BaseGUI {
             return;
         }
 
-        SuperiorPlayer ssbOwner = SuperiorSkyblockAPI.getPlayers().getSuperiorPlayer(warpOwnerOffline.getUniqueId());
-        Island island = (ssbOwner != null) ? ssbOwner.getIsland() : null;
+        Island island = WarpRules.islandOf(warpOwnerOffline.getUniqueId());
 
         Map<String, String> customPlaceholders = new HashMap<>();
         customPlaceholders.put("%target_player_name%", PlayerNames.of(warpOwnerOffline, plugin.getConfigManager().text("placeholders.unknown-player")));
 
         if (island != null) {
-            customPlaceholders.put("%island_rating_formatted%", String.format("%.1f ★", island.getTotalRating()));
-            customPlaceholders.put("%island_level_formatted%", String.format("%,d", island.getIslandLevel().longValue()));
+            customPlaceholders.put("%island_rating_formatted%", String.format(Locale.FRANCE, "%.1f ★", island.getTotalRating()));
+            customPlaceholders.put("%island_level_formatted%", ConfigManager.money(island.getIslandLevel().longValue()));
 
             List<SuperiorPlayer> members = island.getIslandMembers(true);
             long onlineMembers = members.stream().filter(member -> {
@@ -142,35 +152,27 @@ public class PlayerSpecificWarpsGUI extends BaseGUI {
         if (isThisWarpFeatured) {
             FeaturedWarpsManager.FeaturedWarpEntry featuredEntry = plugin.getFeaturedWarpsManager().getFeaturedEntry(warpOwnerOffline.getUniqueId(), warp.getName());
             if (featuredEntry != null) {
-                SimpleDateFormat sdf = new SimpleDateFormat(cfgMgr.featuredDateTimeFormat);
-                customPlaceholders.put("%feature_expiry_date%", sdf.format(new Date(featuredEntry.expiryTimestamp)));
+                customPlaceholders.put("%feature_expiry_date%", cfgMgr.date(featuredEntry.expiryTimestamp));
                 customPlaceholders.put("%feature_duration_formatted%", ConfigManager.formatDuration(featuredEntry.expiryTimestamp - System.currentTimeMillis(), cfgMgr.featuredDurationFormat));
             }
         }
 
-        SuperiorPlayer ssbViewer = SuperiorSkyblockAPI.getPlayers().getSuperiorPlayer(viewer);
+        SuperiorPlayer ssbViewer = WarpRules.known(viewer.getUniqueId());
         ItemStack iconFromWarpSSB = ssbViewer != null ? warp.getIcon(ssbViewer) : warp.getRawIcon();
 
-        // --- CORRECTION: Préservation des métadonnées des items (Potions, Bannières, etc.) ---
         ItemStack displayItem;
 
         if (iconFromWarpSSB != null && iconFromWarpSSB.getType() != Material.AIR) {
-            // On clone l'icône réelle pour garder toutes les propriétés (PotionMeta, BannerMeta, etc.)
-            displayItem = iconFromWarpSSB.clone();
+            // l'icône du warp garde son aspect (potion, bannière, tête...) sans son contenu ; nom et description du menu par-dessus
+            displayItem = WarpIcons.clean(iconFromWarpSSB);
 
-            // On applique UNIQUEMENT le nom et le lore définis dans la config par-dessus
             String displayName = parsePlaceholders(itemConfigToUse.nameTemplate, placeholderContext, customPlaceholders);
             List<String> displayLore = parseLorePlaceholders(itemConfigToUse.loreTemplate, placeholderContext, customPlaceholders);
 
             ItemMeta meta = displayItem.getItemMeta();
             if (meta != null) {
                 meta.setDisplayName(ChatUtils.color(displayName));
-
-                // CORRECTION ICI : Appliquer ChatUtils.color() sur l'ensemble du Lore
-                // (Le displayLore vient de la config et contient des placeholders, mais les couleurs & n'ont pas encore été traitées)
                 meta.setLore(ChatUtils.color(displayLore));
-
-                // Gestion spéciale du Glow si la config le force
                 if (itemConfigToUse.glow) {
                     meta.addEnchant(org.bukkit.enchantments.Enchantment.UNBREAKING, 1, true);
                     meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
@@ -179,7 +181,7 @@ public class PlayerSpecificWarpsGUI extends BaseGUI {
                 displayItem.setItemMeta(meta);
             }
         } else {
-            // Fallback : Si le warp n'a pas d'icône valide, on construit depuis la config
+            // warp sans icône : objet du modèle de config.yml
             ItemConfig finalConfigForBuild = new ItemConfig(
                 itemConfigToUse.materialString,
                 parsePlaceholders(itemConfigToUse.nameTemplate, placeholderContext, customPlaceholders),
@@ -191,7 +193,6 @@ public class PlayerSpecificWarpsGUI extends BaseGUI {
                 itemConfigToUse.nbt,
                 itemConfigToUse.clickSound
             );
-            // buildItemFromConfig gère déjà les couleurs via ItemStackBuilder
             displayItem = buildItemFromConfig(finalConfigForBuild, placeholderContext, null);
         }
 
@@ -208,40 +209,28 @@ public class PlayerSpecificWarpsGUI extends BaseGUI {
         return displayItem;
     }
 
+    /** Après une suppression : la liste des warps est relue, ou le joueur revient en arrière s'il n'en reste aucun. */
     public void refreshWarpsAndReopen() {
         // le menu principal (bouton « Retour ») garderait sinon le nombre de warps d'avant la suppression
         if (previousGui instanceof MainWarpsGUI mainGui) {
             mainGui.refreshOwner(warpOwnerOffline.getUniqueId());
         }
-        SuperiorPlayer ssbOwner = SuperiorSkyblockAPI.getPlayers().getSuperiorPlayer(warpOwnerOffline.getUniqueId());
-        if (ssbOwner != null && ssbOwner.getIsland() != null) {
-            Island island = ssbOwner.getIsland();
-            List<IslandWarp> updatedWarps = new ArrayList<>(island.getIslandWarps().values());
-
-            if (!viewer.getUniqueId().equals(warpOwnerOffline.getUniqueId())) {
-                this.itemsToDisplay = updatedWarps.stream().filter(w -> !w.hasPrivateFlag()).collect(Collectors.toList());
-            } else {
-                this.itemsToDisplay = updatedWarps;
-            }
-
-            if (this.itemsToDisplay.isEmpty()) {
-                ChatUtils.sendMessage(viewer, plugin.getConfigManager().text("messages.no-more-accessible-warps"));
-                if (previousGui != null) {
-                    previousGui.open();
-                } else {
-                    viewer.closeInventory();
-                }
-            } else {
-                this.currentPage = 0;
-                this.open();
-            }
-        } else {
+        Island island = WarpRules.islandOf(warpOwnerOffline.getUniqueId());
+        if (island == null) {
             ChatUtils.sendMessage(viewer, plugin.getConfigManager().text("messages.island-no-longer-accessible"));
-            if (previousGui != null) {
-                previousGui.open();
-            } else {
-                viewer.closeInventory();
+            goBack();
+            return;
+        }
+        this.itemsToDisplay = WarpRules.visibleWarps(viewer, island);
+        if (this.itemsToDisplay.isEmpty()) {
+            ChatUtils.sendMessage(viewer, plugin.getConfigManager().text("messages.no-more-accessible-warps"));
+            goBack();
+        } else {
+            int perPage = guiConfig.dynamicItemSlots == null ? 0 : guiConfig.dynamicItemSlots.size();
+            if (perPage > 0 && currentPage * perPage >= this.itemsToDisplay.size()) {
+                currentPage = Math.max(0, (this.itemsToDisplay.size() - 1) / perPage);
             }
+            this.open();
         }
     }
 }

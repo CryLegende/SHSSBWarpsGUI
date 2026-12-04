@@ -18,6 +18,25 @@ Menus des warps d'île SuperiorSkyblock2 : liste, téléportation, nom, icône e
 
 Utilisé sur : **Opale**.
 
+### Liste des warps et favoris
+
+`/is warps` montre une tête par chef d'île qui a au moins un warp public : les warps mis en avant d'abord, puis les chefs en ligne, puis les plus visités. Un **Shift-Clic** sur une tête ajoute le joueur aux favoris, ou l'en retire ; le menu reste ouvert, à la même page, et la ligne des favoris (en haut) se met à jour.
+
+Seuls les favoris montrés par la liste comptent dans la limite (`favorites.max-count`). Un favori dont le chef n'a plus aucun warp public disparaît des données de tout le monde (fichier, et base en mode réseau) :
+
+- tout de suite quand le dernier warp public est supprimé ou rendu privé, ou quand l'île est dissoute ou cédée, par le menu du plugin comme par les commandes et menus de SuperiorSkyblock2 ;
+- sinon à l'ouverture du menu et par un passage toutes les dix minutes, seulement s'il est vu mort deux fois à au moins deux minutes d'écart, et seulement quand le serveur connaît toutes les îles (seul, ou en réseau avec SHSkyBridge) : une île pas encore chargée, ou tout juste créée sur un autre serveur, n'efface rien.
+
+Un warp renommé garde ses visites et sa mise en avant ; le compteur d'un warp supprimé disparaît.
+
+### Warps privés, téléportation et visites
+
+Un warp privé n'apparaît pas dans la liste et n'est visible et utilisable que par les membres de l'île, comme dans SuperiorSkyblock2 (et par le staff : `shssbwarpsgui.admin.editothers` pour le voir, `superior.admin.bypass` pour s'y téléporter). Les warps d'une île s'ouvrent toujours au nom de son chef, même par un membre (`/is warp`).
+
+Un clic sur un warp passe par la téléportation de SuperiorSkyblock2 : son délai (`warps-warmup`), annulé si le joueur bouge, ses messages et son contrôle de l'emplacement. La visite est comptée quand le joueur arrive au warp (pas s'il annule), au plus une fois par joueur et par warp pendant `visit-counter.cooldown-seconds` ; les membres de l'île ne comptent pas.
+
+La mise en avant payante est refusée pour un warp privé ou supprimé entre-temps. Une icône de warp (`/is editwarp <warp> confirmicon`) garde l'aspect de l'objet en main mais pas son contenu (boîte de shulker, sac, livre) : rien de lourd ne part dans le menu des visiteurs.
+
 ### Têtes de joueurs
 
 Les têtes des menus (une par joueur dans la liste des warps, celle des informations sur l'île) portent le skin du joueur tel que [SHSkins](https://github.com/CryLegende/SHSkins) le connaît : le serveur est en mode hors ligne, et le skin d'un joueur n'est pas celui du compte Mojang du même nom. SHSkins garde les skins en mémoire sur chaque serveur : la tête est complète dès l'ouverture du menu, sans requête réseau ni fichier de cache. Sans SHSkins, ou pour un joueur qu'il ne connaît pas, la tête garde le skin par défaut.
@@ -44,8 +63,8 @@ Avec [SHNetwork](https://github.com/CryLegende/SHNetwork) et `reseau.actif: true
 
 | Donnée | Fichier local | Table commune | Fonctionnement |
 |---|---|---|---|
-| Favoris d'un joueur | `favorites.yml` | `shssbwarps_favorites` (viewer, target) | une ligne ajoutée ou retirée à chaque clic ; relus à l'arrivée du joueur, une fois que le serveur de départ a fini d'écrire (barrière de SHNetwork) |
-| Visites d'un warp | `warp_visits.yml` | `shssbwarps_visits` (owner, warp, visits) | `visits = visits + 1` à chaque visite : deux serveurs qui comptent en même temps ne perdent rien ; le délai entre deux visites du même joueur reste propre à chaque serveur |
+| Favoris d'un joueur | `favorites.yml` | `shssbwarps_favorites` (viewer, target) | une ligne ajoutée ou retirée à chaque clic ; relus à l'arrivée du joueur, une fois que le serveur de départ a fini d'écrire (barrière de SHNetwork) ; un chef sans warp public est retiré de toutes les lignes, et de la mémoire des autres serveurs par un message |
+| Visites d'un warp | `warp_visits.yml` | `shssbwarps_visits` (owner, warp, visits) | `visits = visits + 1` à chaque visite : deux serveurs qui comptent en même temps ne perdent rien ; le délai entre deux visites du même joueur reste propre à chaque serveur ; le compteur suit un warp renommé |
 | Warps mis en avant | `featured_warps.yml` | `shssbwarps_featured` (owner, warp, warp_name, expiry) | écrits à la mise en avant, relus par les autres serveurs dès l'annonce du changement ; une mise en avant échue est retirée une seule fois pour tout le réseau (la suppression de la ligne désigne le serveur qui prévient le propriétaire, où qu'il soit) |
 
 Les menus ne lisent jamais la base : compteurs et mises en avant sont gardés en mémoire et relus toutes les `reseau.rafraichissement-secondes` secondes, hors du fil principal ; les écritures partent sur un fil à part.
@@ -55,7 +74,7 @@ Ce qui change aussi en réseau :
 - **Statut « En Ligne »** : un propriétaire connecté sur un autre serveur est « En Ligne » dans la liste des warps et compté dans « Membres en ligne » ; la liste met en tête les propriétaires en ligne sur tout le réseau. Un joueur invisible n'est masqué que sur son propre serveur (l'invisibilité d'un joueur d'un autre serveur n'est pas connue).
 - **`/is warps <pseudo>`** reconnaît un joueur qui n'a joué que sur un autre serveur (SuperiorSkyblock2 connaît tous les joueurs) et la complétion propose les joueurs de tout le réseau.
 - **Liste des warps** : avec [SHSkyBridge](https://github.com/CryLegende/SHSkyBridge), chaque serveur connaît toutes les îles et tous leurs warps : la liste est celle du réseau entier sans rien lire d'autre.
-- **Téléportation à un warp d'une île hébergée par un autre serveur** : le joueur est envoyé sur le serveur de l'île, à l'emplacement du warp, après les contrôles habituels (warp privé, île verrouillée, joueur banni). Le plugin ne passe pas par `Island#warpPlayer` pour ces îles : SuperiorSkyblock2 y vérifie que le bloc du warp est sûr dans la copie du monde de ce serveur, qui est périmée, et avec `delete-unsafe-warps: true` il supprimerait le warp pour tout le réseau. L'hôte d'une île est lu dans la table `island_host` de SHSkyBridge ; une île sans ligne est chez `reseau.hote-par-defaut`, ou, s'il est vide, chez `hote-par-defaut` de SHSkyBridge. Sans SHSkyBridge, c'est la téléportation de SuperiorSkyblock2.
+- **Téléportation à un warp d'une île hébergée par un autre serveur** : après le délai de téléportation de SuperiorSkyblock2 (annulé si le joueur bouge), le joueur est envoyé sur le serveur de l'île, à l'emplacement du warp, après les contrôles habituels (warp privé, île verrouillée, joueur banni). Le plugin ne passe pas par `Island#warpPlayer` pour ces îles : SuperiorSkyblock2 y vérifie que le bloc du warp est sûr dans la copie du monde de ce serveur, qui est périmée, et avec `delete-unsafe-warps: true` il supprimerait le warp pour tout le réseau. L'hôte d'une île est lu dans la table `island_host` de SHSkyBridge ; une île sans ligne est chez `reseau.hote-par-defaut`, ou, s'il est vide, chez `hote-par-defaut` de SHSkyBridge. Sans SHSkyBridge, c'est la téléportation de SuperiorSkyblock2.
 
 `/shssbwarpsgui import` (permission `shssbwarpsgui.admin.import`) copie une fois `favorites.yml`, `warp_visits.yml` et `featured_warps.yml` dans la base, sans rien écraser (un favori déjà là reste, un compteur garde le plus grand total, une mise en avant l'échéance la plus tardive) ; elle peut être relancée. À faire à l'activation du mode réseau : en mode réseau, les fichiers ne sont pas lus.
 
@@ -72,9 +91,9 @@ Commandes joueur : ce sont des sous-commandes de `/is` de SuperiorSkyblock2, int
 
 | Commande | Alias | Description | Permission |
 |---|---|---|---|
-| `/is warps [joueur]` | — | Liste des warps de tous les joueurs, ou de ceux d'un joueur. | `shssbwarpsgui.use`, `shssbwarpsgui.warps.list.all`, `shssbwarpsgui.warps.list.other` |
+| `/is warps [joueur]` | — | Liste des warps de tous les joueurs, ou ceux de l'île d'un joueur. | `shssbwarpsgui.use`, `shssbwarpsgui.warps.list.other` |
 | `/is warp [nom]` | — | Warps de votre île, ou téléportation à l'un d'eux. | `shssbwarpsgui.warp.self`, `shssbwarpsgui.warp.teleport` |
-| `/is editwarp <warp> <confirmicon\|rename>` | — | Confirme l'icône (objet en main) ou renomme un warp. | `shssbwarpsgui.warp.edit` |
+| `/is editwarp <warp> <confirmicon\|rename>` | — | L'objet en main devient l'icône du warp, ou renomme le warp. | `shssbwarpsgui.warp.edit` |
 
 Administration :
 
@@ -84,23 +103,22 @@ Administration :
 | `/shssbwarpsgui import` | `/swgadmin`, `/shssbwarps` | Avec SHNetwork : copie les fichiers dans la base du réseau. | `shssbwarpsgui.admin.import` |
 | `/shssbwarpsgui featured` | `/swgadmin`, `/shssbwarps` | Liste les warps mis en avant avec leur propriétaire et leur échéance. | `shssbwarpsgui.admin.featured` |
 
-Les sous-commandes d'administration marchent aussi depuis la console.
+Les sous-commandes d'administration marchent aussi depuis la console. Le bouton retour des warps d'un joueur ouverts par `/is warp`, `/is warps <joueur>` ou un classement mène à la liste des warps de tous les joueurs.
 
 ## Permissions
 
 | Permission | Description | Par défaut |
 |---|---|---|
-| `shssbwarpsgui.use` | Ouvrir le menu des warps avec `/is warps`. | `true` |
-| `shssbwarpsgui.warps.list.all` | Voir la liste de tous les warps avec `/is warps`. | `true` |
-| `shssbwarpsgui.warps.list.other` | Voir les warps d'un autre joueur avec `/is warps <pseudo>`. | `true` |
-| `shssbwarpsgui.warp.self` | Voir ses propres warps avec `/is warp`. | `true` |
-| `shssbwarpsgui.warp.teleport` | Se téléporter à ses propres warps avec `/is warp <nom>`. | `true` |
-| `shssbwarpsgui.warp.edit` | Éditer ses warps avec `/is editwarp`. | `true` |
+| `shssbwarpsgui.use` | Ouvrir la liste des warps de tous les joueurs avec `/is warps`. | `true` |
+| `shssbwarpsgui.warps.list.other` | Voir les warps de l'île d'un autre joueur avec `/is warps <pseudo>`. | `true` |
+| `shssbwarpsgui.warp.self` | Voir les warps de son île avec `/is warp`. | `true` |
+| `shssbwarpsgui.warp.teleport` | Se téléporter à un warp de son île avec `/is warp <nom>`. | `true` |
+| `shssbwarpsgui.warp.edit` | Changer l'icône ou le nom d'un warp de son île avec `/is editwarp`. | `true` |
 | `shssbwarpsgui.admin` | Toutes les sous-commandes de `/shssbwarpsgui` (parent de `admin.reload`, `admin.import`, `admin.featured`). | `op` |
 | `shssbwarpsgui.admin.reload` | `/shssbwarpsgui reload`. | `op` |
 | `shssbwarpsgui.admin.import` | `/shssbwarpsgui import`. | `op` |
 | `shssbwarpsgui.admin.featured` | `/shssbwarpsgui featured`. | `op` |
-| `shssbwarpsgui.admin.editothers` | Éditer les warps d'autres joueurs (menu de gestion). | `op` |
+| `shssbwarpsgui.admin.editothers` | Voir et gérer les warps d'une autre île, warps privés compris (menu de gestion). | `op` |
 | `shssbwarpsgui.admin.featureothers` | Mettre en avant ou retirer la mise en avant du warp d'un autre joueur. | `op` |
 
 ## Configuration
@@ -125,7 +143,7 @@ Java 25 et Maven :
 mvn clean package
 ```
 
-Le jar est généré dans `target/`.
+Le jar est généré dans `target/` ; `mvn clean package` lance aussi les tests unitaires (`src/test`).
 
 Le plugin compile contre l'API de SHSkins : le jar de SHSkins doit d'abord être installé dans le dépôt Maven local (`mvn install` dans `SHSkins-Velocity`).
 

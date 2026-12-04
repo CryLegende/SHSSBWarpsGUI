@@ -61,8 +61,9 @@ public class CommandManager implements Listener {
     public void onTabComplete(TabCompleteEvent event) {
         if (!(event.getSender() instanceof Player) || event.isCancelled()) return;
 
+        // sortie rapide : cet événement passe pour chaque complétion de chaque joueur
         String buffer = event.getBuffer();
-        if (!buffer.startsWith("/")) return;
+        if (!buffer.regionMatches(true, 0, "/is ", 0, 4) && !buffer.regionMatches(true, 0, "/island ", 0, 8)) return;
 
         String[] parts = buffer.substring(1).split(" ", -1);
         String label = parts[0].toLowerCase();

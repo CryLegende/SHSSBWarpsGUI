@@ -40,6 +40,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 
 /**
@@ -48,21 +49,24 @@ import java.util.logging.Level;
  *
  * <ul>
  *   <li>favoris : écrits un par un à chaque changement, relus à l'arrivée du joueur une fois que le serveur de départ
- *       a fini ses écritures (barrière de SHNetwork) ;</li>
- *   <li>visites : incrément atomique en base ({@code visits = visits + 1}), total relu pour tous les serveurs ;</li>
+ *       a fini ses écritures (barrière de SHNetwork). Un chef d'île qui n'a plus de warp public est retiré des favoris
+ *       de tous les joueurs en base, et de la mémoire des autres serveurs par un message ;</li>
+ *   <li>visites : incrément atomique en base ({@code visits = visits + 1}), total relu pour tous les serveurs ; le
+ *       compteur d'un warp supprimé disparaît, celui d'un warp renommé suit son nouveau nom ;</li>
  *   <li>mises en avant : écrites en base, une mise en avant échue est retirée par un seul serveur, qui prévient le
  *       propriétaire où qu'il soit ;</li>
  *   <li>visites et mises en avant sont relues toutes les {@code reseau.rafraichissement-secondes} secondes, et les
  *       mises en avant dès qu'un autre serveur annonce un changement : le fil principal ne lit jamais que la mémoire ;</li>
- *   <li>warp d'une île hébergée ailleurs : le joueur est envoyé sur le serveur de l'île à l'emplacement du warp, sans
- *       passer par le contrôle de sécurité de SuperiorSkyblock2, qui lirait ici une copie périmée du monde et pourrait
- *       supprimer le warp.</li>
+ *   <li>warp d'une île hébergée ailleurs : après le délai de téléportation de SuperiorSkyblock2 (annulé si le joueur
+ *       bouge), le joueur est envoyé sur le serveur de l'île à l'emplacement du warp, sans passer par le contrôle de
+ *       sécurité de SuperiorSkyblock2, qui lirait ici une copie périmée du monde et pourrait supprimer le warp.</li>
  * </ul>
  */
 public final class NetworkWarps implements Listener {
 
     private static final String CHANNEL_FEATURED = "shssbwarpsgui.featured";
     private static final String CHANNEL_EXPIRED = "shssbwarpsgui.expire";
+    private static final String CHANNEL_FAVORITES = "shssbwarpsgui.favoris";
     private static final int WRITE_ATTEMPTS = 3;
     /** Durée pendant laquelle une île sans ligne dans island_host est tenue pour hébergée par l'hôte par défaut. */
     private static final long UNLISTED_MILLIS = 30_000L;
@@ -87,6 +91,7 @@ public final class NetworkWarps implements Listener {
     });
 
     // hôtes des îles (table island_host de SHSkyBridge)
+    private final boolean skyBridge;
     private final boolean bridge;
     private final String me;
     private final String defaultHost;
@@ -110,12 +115,21 @@ public final class NetworkWarps implements Listener {
             configured = Bukkit.getPluginManager().getPlugin("SHSkyBridge").getConfig().getString("hote-par-defaut", "").trim();
         }
         this.defaultHost = configured.toLowerCase(Locale.ROOT);
+        this.skyBridge = skyBridge;
         this.bridge = skyBridge && !defaultHost.isEmpty();
     }
 
     /** Vrai si les îles hébergées par un autre serveur sont reconnues (SHSkyBridge présent). */
     public boolean followsIslandHosts() {
         return bridge;
+    }
+
+    /**
+     * Vrai si ce serveur a en mémoire les îles de tous les serveurs (SHSkyBridge les recopie partout) : sans cela, une
+     * île absente d'ici peut vivre sur un autre serveur, et rien ne doit être retiré sur ce seul constat.
+     */
+    public boolean sharesIslands() {
+        return skyBridge;
     }
 
     // ------------------------------------------------------------------ cycle de vie
@@ -129,6 +143,7 @@ public final class NetworkWarps implements Listener {
         link.registerSaveTask(player -> flush());
         link.listen(CHANNEL_FEATURED, message -> submit(this::refreshFeatured));
         link.listen(CHANNEL_EXPIRED, this::onExpiredMessage);
+        link.listen(CHANNEL_FAVORITES, this::onFavoritesPurged);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
 
         favorites.setSink(new FavoritesManager.Sink() {
@@ -141,8 +156,33 @@ public final class NetworkWarps implements Listener {
             public void removed(UUID viewer, UUID target) {
                 submit(() -> write(() -> db.removeFavorite(viewer, target), "Favori de " + viewer));
             }
+
+            @Override
+            public void purged(UUID target) {
+                submit(() -> {
+                    write(() -> db.removeFavoriteTarget(target), "Favoris vers " + target);
+                    JsonObject message = new JsonObject();
+                    message.addProperty("target", target.toString());
+                    link.publish(CHANNEL_FAVORITES, message);
+                });
+            }
         });
-        visits.setSink((owner, warpKey) -> submit(() -> countVisit(owner, warpKey)));
+        visits.setSink(new WarpVisitManager.Sink() {
+            @Override
+            public void counted(UUID owner, String warpKey) {
+                submit(() -> countVisit(owner, warpKey));
+            }
+
+            @Override
+            public void removed(UUID owner, String warpKey) {
+                submit(() -> write(() -> db.removeVisits(owner, warpKey), "Visites du warp " + warpKey));
+            }
+
+            @Override
+            public void renamed(UUID owner, String oldKey, String newKey) {
+                submit(() -> write(() -> db.renameVisits(owner, oldKey, newKey), "Visites du warp " + newKey));
+            }
+        });
         featured.setSink(new FeaturedWarpsManager.Sink() {
             @Override
             public void saved(UUID ownerUUID, String warpName, long expiryTimestamp) {
@@ -156,6 +196,14 @@ public final class NetworkWarps implements Listener {
             public void removed(UUID ownerUUID, String warpName) {
                 submit(() -> {
                     write(() -> db.removeFeatured(ownerUUID, warpName), "Mise en avant de " + warpName);
+                    changedFeatured();
+                });
+            }
+
+            @Override
+            public void renamed(UUID ownerUUID, String oldName, String newName) {
+                submit(() -> {
+                    write(() -> db.renameFeatured(ownerUUID, oldName, newName), "Mise en avant de " + newName);
                     changedFeatured();
                 });
             }
@@ -271,6 +319,31 @@ public final class NetworkWarps implements Listener {
         });
     }
 
+    /** Un autre serveur a retiré ce chef d'île des favoris en base : la mémoire d'ici suit. */
+    private void onFavoritesPurged(JsonObject message) {
+        UUID target;
+        try {
+            target = UUID.fromString(message.get("target").getAsString());
+        } catch (RuntimeException e) {
+            return;
+        }
+        runMain(() -> plugin.getFavoritesManager().dropTarget(target));
+    }
+
+    /** Chefs d'île gardés en favori par au moins un joueur, lus en base puis rendus sur le fil principal. */
+    public void favoriteTargets(Consumer<List<UUID>> callback) {
+        submit(() -> {
+            List<UUID> targets;
+            try {
+                targets = db.loadFavoriteTargets();
+            } catch (SQLException e) {
+                plugin.getLogger().log(Level.WARNING, "Favoris non relus en base : " + e.getMessage());
+                return;
+            }
+            runMain(() -> callback.accept(targets));
+        });
+    }
+
     // ------------------------------------------------------------------ visites
 
     private void countVisit(UUID owner, String warpKey) {
@@ -353,16 +426,17 @@ public final class NetworkWarps implements Listener {
     /**
      * Téléporte le joueur au warp. Une île hébergée par un autre serveur y envoie le joueur à l'emplacement du warp ;
      * sinon (île de ce serveur, ou pas de pont) c'est la téléportation de SuperiorSkyblock2, comme sans réseau.
+     * {@code arrival} est lancé à l'arrivée, ou au départ vers l'autre serveur.
      */
-    public void warp(SuperiorPlayer sPlayer, Island island, IslandWarp warp) {
+    public void warp(SuperiorPlayer sPlayer, Island island, IslandWarp warp, Runnable arrival) {
         if (!bridge) {
-            island.warpPlayer(sPlayer, warp.getName());
+            plugin.warpHere(sPlayer, island, warp, arrival);
             return;
         }
         UUID islandId = island.getUniqueId();
         String known = knownHost(islandId);
         if (known != null) {
-            go(sPlayer, island, warp, known);
+            go(sPlayer, island, warp, known, arrival);
             return;
         }
         // île inconnue de la copie des hôtes (créée il y a moins de quelques secondes, ou d'avant le pont) : une lecture
@@ -382,7 +456,7 @@ public final class NetworkWarps implements Listener {
                 host = null;
             }
             String resolved = host;
-            runMain(() -> go(sPlayer, island, warp, resolved));
+            runMain(() -> go(sPlayer, island, warp, resolved, arrival));
         });
     }
 
@@ -399,13 +473,37 @@ public final class NetworkWarps implements Listener {
     }
 
     /** Sur le fil principal. {@code host} nul : hôte inconnu, téléportation normale. */
-    private void go(SuperiorPlayer sPlayer, Island island, IslandWarp warp, String host) {
+    private void go(SuperiorPlayer sPlayer, Island island, IslandWarp warp, String host, Runnable arrival) {
         Player player = sPlayer.asPlayer();
         if (player == null || !player.isOnline()) {
             return;
         }
         if (host == null || host.equals(me)) {
-            island.warpPlayer(sPlayer, warp.getName());
+            plugin.warpHere(sPlayer, island, warp, arrival);
+            return;
+        }
+        // même délai que SuperiorSkyblock2 : la tâche est la sienne pour lui, il l'annule (avec son message) si le joueur bouge
+        long warmup = SuperiorSkyblockAPI.getSuperiorSkyblock().getSettings().getWarpsWarmup();
+        if (warmup > 0 && !sPlayer.hasBypassModeEnabled() && !player.hasPermission("superior.admin.bypass.warmup")) {
+            ChatUtils.sendMessage(player, plugin.getConfigManager().msgTeleportWarmup
+                .replace("%time%", String.valueOf(Math.max(1L, Math.round(warmup / 1000.0)))));
+            try {
+                sPlayer.setTeleportTask(plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                    sPlayer.setTeleportTask(null);
+                    send(sPlayer, island, warp, host, arrival);
+                }, Math.max(1L, warmup / 50)));
+            } catch (IllegalPluginAccessException disabled) {
+                // plugin arrêté
+            }
+            return;
+        }
+        send(sPlayer, island, warp, host, arrival);
+    }
+
+    /** Sur le fil principal, délai écoulé : warp revérifié, prix payé, joueur envoyé sur le serveur de l'île. */
+    private void send(SuperiorPlayer sPlayer, Island island, IslandWarp warp, String host, Runnable arrival) {
+        Player player = sPlayer.asPlayer();
+        if (player == null || !player.isOnline()) {
             return;
         }
         ConfigManager cfg = plugin.getConfigManager();
@@ -429,7 +527,7 @@ public final class NetworkWarps implements Listener {
         if (charge > 0 && !sPlayer.hasBypassModeEnabled()) {
             if (!plugin.getVaultHook().hasEnough(player, charge)) {
                 ChatUtils.sendMessage(player, plugin.getConfig().getString("reseau.messages.warp-trop-cher")
-                    .replace("%cost%", String.format("%,.2f", charge)));
+                    .replace("%cost%", ConfigManager.money(charge)));
                 return;
             }
             if (!plugin.getVaultHook().withdraw(player, charge)) {
@@ -438,6 +536,9 @@ public final class NetworkWarps implements Listener {
             }
         }
         ChatUtils.sendMessage(player, cfg.msgTeleporting.replace("%warp_name%", warp.getName()));
+        if (arrival != null) {
+            arrival.run();
+        }
         link.sendTo(player, host, destination.clone());
     }
 

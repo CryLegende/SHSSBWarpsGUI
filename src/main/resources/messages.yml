@@ -1,105 +1,111 @@
-# Messages de SHSSBWarpsGUI, codes couleur & et couleurs hexadécimales. Chaque section garde le chemin qu'elle avait
-# dans config.yml. Les textes des menus (titres, noms et descriptions des objets) restent dans config.yml avec leur
-# disposition ; les textes du mode réseau sont dans config.yml, section reseau.
+# Messages de SHSSBWarpsGUI, codes couleur &. Chaque section garde le chemin qu'elle avait dans config.yml. Les textes
+# des menus (titres, noms et descriptions des objets) restent dans config.yml avec leur disposition ; les textes du mode
+# réseau sont dans config.yml, section reseau. Les messages du chat ne passent pas par PlaceholderAPI : ils contiennent
+# souvent un nom de warp ou un texte tapé par un joueur.
 #
 # Placeholders courants : %warp_name% nom du warp, %owner_name% propriétaire, %time% secondes, %cost% prix,
 # %duration% durée, %feature_expiry_date% échéance, %max_lines% lignes maximales de la description, %max_length%
-# longueur maximale du nom. Dans /shssbwarpsgui : {commands} sous-commandes permises à l'expéditeur, {file} et
-# {error} fichier illisible et erreur de lecture, {count} {warp} {owner} {expiry} ligne de la liste des warps mis en avant.
+# longueur maximale du nom, %max% nombre maximal de favoris. Dans /shssbwarpsgui : {commands} sous-commandes permises à
+# l'expéditeur, {file} et {error} fichier illisible et erreur de lecture, {count} {warp} {owner} {expiry} ligne de la
+# liste des warps mis en avant.
 
 # Messages globaux, saisies dans le chat et commande /shssbwarpsgui
 messages:
   no-permission-command: "&7&l« &f&lSH &8&l» &fCommande inconnue, essayez autre chose."
-  no-permission-feature: "&7&l« &c&lSH &8&l» &cVous ne pouvez pas mettre un warp en avant ou de gérer cette fonctionnalité."
-  player-only-command: "&7&l« &c&lSH &8&l» &cCette commande est réservée aux joueurs."
-  warp-not-found: "&7&l« &c&lSH &8&l» &7Le warp &c%warp_name% &7est introuvable sur l'île."
-  island-not-found: "&7&l« &c&lSH &8&l» &cVous devez être sur une île ou l'île spécifiée est introuvable."
-  not-your-warp: "&7&l« &c&lSH &8&l» &7Le warp &c%warp_name%&7 ne vous appartient pas."
-  generic-error: "&7&l« &c&lSH &8&l» &cUne erreur est survenue. Veuillez réessayer ou contacter un administrateur."
-  teleporting: "&7&l« &a&lSH &8&l» &7Téléportation vers &e%warp_name%&7..."
-  teleport-warmup: "&7&l« &6&lSH &8&l» &7Téléportation dans &e%time% seconde(s)&7... Bougez pour annuler."
-  action-cancelled: "&7&l« &e&lSH &8&l» &cAction annulée."
-  pending-input-action-cancelled: "&7&l« &e&lSH &8&l» &7Saisie en attente annulée."
-  max-lore-lines-reached: "&7&l« &c&lSH &8&l» &7Vous avez atteint le nombre maximum de &c%max_lines% &7lignes pour la description."
-  instruction-rename: "&7&l« &6&lSH &8&l» &7Tapez le nouveau nom pour le warp &e%warp_name% &7dans le chat. Longueur max: &6%max_length% caractères&7. Tapez '&cannuler&7' pour abandonner."
-  instruction-seticon: "&7&l« &6&lSH &8&l» &7Placez l'item désiré dans votre main principale et tapez &e[/is editwarp %warp_name% confirmicon]&7. Tapez '&cannuler&7' pour abandonner cette action."
-  instruction-setdesc: "&7&l« &6&lSH &8&l» &7Tapez la nouvelle description (lore) pour &e%warp_name%&7. Utilisez &6// &7pour une nouvelle ligne. Max &6%max_lines% lignes&7. Tapez '&afin&7' pour terminer, '&cclear&7' pour effacer, ou '&cannuler&7' pour abandonner."
-  usage: "&7&l« &e&lSH &8&l» &7Utilisation : &e/shssbwarpsgui <{commands}>&7."
-  reloaded: "&7&l« &a&lSH &8&l» &7Configuration &arechargée&7. La section &ereseau &7de config.yml demande un redémarrage."
-  reload-failed: "&7&l« &c&lSH &8&l» &7Rechargement &cimpossible&7, &c{file} &7illisible : &c{error}&7. L'ancienne configuration reste active."
-  featured-header: "&7&l« &e&lSH &8&l» &7Warps mis en avant : &e{count}&7."
+  no-permission-feature: "&7&l« &c&lSH &8&l» &7Seul le chef de l'île peut &cmettre ce warp en avant&7."
+  player-only-command: "&7&l« &c&lSH &8&l» &7Cette commande est réservée aux &cjoueurs&7."
+  warp-not-found: "&7&l« &c&lSH &8&l» &7Le warp &c%warp_name% &7n'existe pas sur cette île. Pour les warps d'un joueur, tapez &c/is warps <pseudo>&7."
+  island-not-found: "&7&l« &c&lSH &8&l» &7Cette île est &cintrouvable&7."
+  # le joueur qui tape /is warp ou /is editwarp n'a pas d'île
+  no-island: "&7&l« &c&lSH &8&l» &7Vous n'avez &cpas d'île&7."
+  not-your-warp: "&7&l« &c&lSH &8&l» &7Le warp &c%warp_name% &7ne vous appartient pas."
+  generic-error: "&7&l« &c&lSH &8&l» &7Une &cerreur &7est survenue, recommencez l'action."
+  teleporting: "&7&l« &a&lSH &8&l» &7Téléportation vers &a%warp_name%&7."
+  # délai avant d'être envoyé vers une île hébergée par un autre serveur (mode réseau) ; ailleurs, c'est celui de SuperiorSkyblock2
+  teleport-warmup: "&7&l« &6&lSH &8&l» &7Téléportation dans &6%time% seconde(s)&7, ne bougez pas."
+  action-cancelled: "&7&l« &e&lSH &8&l» &7Action &eannulée&7."
+  pending-input-action-cancelled: "&7&l« &e&lSH &8&l» &7Saisie en attente &eannulée&7."
+  max-lore-lines-reached: "&7&l« &c&lSH &8&l» &7La description a déjà &c%max_lines% lignes&7, le maximum."
+  instruction-rename: "&7&l« &e&lSH &8&l» &7Tapez dans le chat le nouveau nom du warp &e%warp_name% &7(&e%max_length% caractères &7au plus), ou &cannuler&7."
+  instruction-seticon: "&7&l« &e&lSH &8&l» &7Prenez en main l'objet qui servira d'icône au warp &e%warp_name%&7, puis tapez &e/is editwarp %warp_name% confirmicon&7."
+  instruction-setdesc: "&7&l« &e&lSH &8&l» &7Tapez dans le chat la description du warp &e%warp_name%&7, &e// &7pour passer à la ligne (&e%max_lines% lignes &7au plus). Tapez &afin &7pour enregistrer, &eclear &7pour tout effacer ou &cannuler&7."
+  usage: "&7&l« &e&lSH &8&l» &7Tapez &e/shssbwarpsgui <{commands}>&7."
+  reloaded: "&7&l« &a&lSH &8&l» &7Configuration &arechargée&7. La section &areseau &7de config.yml demande un redémarrage."
+  reload-failed: "&7&l« &c&lSH &8&l» &7Rechargement &cimpossible&7, &c{file} &7est illisible (&c{error}&7). L'ancienne configuration reste active."
+  featured-header: "&7&l« &e&lSH &8&l» &e{count} &7warps mis en avant."
   featured-line: "&8• &e{warp} &7de &f{owner} &8(&7{expiry}&8)"
   featured-empty: "&7&l« &e&lSH &8&l» &7Aucun warp n'est mis en avant."
   featured-permanent: "permanent"
   # Favoris, téléportation et mise en avant depuis les menus
-  favorite-self: "&cVous ne pouvez pas vous ajouter vous-même en favori."
-  no-accessible-warps: "&cCe joueur n'a pas de warps accessibles."
-  warp-private: "&cCe warp est privé."
-  island-locked: "&cCette île est verrouillée."
-  island-banned: "&cVous êtes banni de cette île."
-  featured-disabled: "&cLa mise en avant est désactivée."
-  feature-button-error: "&cErreur de configuration pour le bouton de mise en avant."
-  withdraw-error: "&cUne erreur est survenue lors du prélèvement."
+  favorite-self: "&7&l« &c&lSH &8&l» &7Vous ne pouvez pas mettre &cvos propres warps &7en favori."
+  no-accessible-warps: "&7&l« &c&lSH &8&l» &7Ce joueur n'a &caucun warp public&7."
+  warp-private: "&7&l« &c&lSH &8&l» &7Ce warp est &cprivé&7, réservé aux membres de l'île."
+  island-locked: "&7&l« &c&lSH &8&l» &7Cette île est &cfermée &7aux visiteurs."
+  island-banned: "&7&l« &c&lSH &8&l» &7Vous êtes &cbanni &7de cette île."
+  featured-disabled: "&7&l« &c&lSH &8&l» &7La mise en avant des warps est &cdésactivée&7."
+  feature-button-error: "&7&l« &c&lSH &8&l» &7Le bouton de mise en avant est &cmal configuré&7, prévenez le staff."
+  withdraw-error: "&7&l« &c&lSH &8&l» &7Le paiement a &céchoué&7, rien n'a été prélevé."
   # Ouverture des menus
-  menu-config-missing: "&cErreur critique: Configuration du menu introuvable. Contactez un admin."
-  menu-open-failed: "&cErreur: Impossible d'ouvrir le menu."
-  player-warps-config-missing: "&cErreur: Configuration du menu introuvable."
-  no-more-accessible-warps: "&eCe joueur n'a plus de warps accessibles."
-  island-no-longer-accessible: "&cL'île de ce joueur n'est plus accessible."
-  no-warps-available: "&cAucun warp n'est disponible pour le moment."
-  player-no-island: "&cCe joueur n'a pas d'île."
+  menu-config-missing: "&7&l« &c&lSH &8&l» &7Ce menu est &cmal configuré&7, prévenez le staff."
+  menu-open-failed: "&7&l« &c&lSH &8&l» &7Le menu n'a pas pu &cs'ouvrir&7, recommencez."
+  player-warps-config-missing: "&7&l« &c&lSH &8&l» &7Ce menu est &cmal configuré&7, prévenez le staff."
+  no-more-accessible-warps: "&7&l« &e&lSH &8&l» &7Ce joueur n'a &eplus aucun warp &7à visiter."
+  island-no-longer-accessible: "&7&l« &c&lSH &8&l» &7L'île de ce joueur n'est &cplus accessible&7."
+  no-warps-available: "&7&l« &e&lSH &8&l» &7Aucun warp n'est &eouvert &7pour le moment."
+  player-no-island: "&7&l« &c&lSH &8&l» &7Le joueur &c%player% &7n'a pas d'île."
   # /is warps, /is warp et /is editwarp (%player% pseudo tapé, %option% option tapée, %new_name% nom tapé)
-  player-never-played: "&cLe joueur '%player%' n'a jamais joué sur le serveur."
-  no-warps-on-island: "&cVous n'avez aucun warp sur votre île."
-  editwarp-usage: "&cUsage: /is editwarp <warp> <option> [valeurs...]"
-  editwarp-rename-usage: "&cUsage: /is editwarp %warp_name% rename <nouveauNom>"
-  editwarp-unknown-option: "&cOption '%option%' inconnue. Options valides: confirmicon, rename."
-  icon-empty-hand: "&cVous devez tenir un item dans votre main pour définir l'icône."
-  rename-invalid: "&cLe nouveau nom du warp est invalide ou trop long (max %max_length% caractères visibles)."
-  rename-exists: "&cUn warp nommé '&e%new_name%&c' existe déjà sur votre île."
+  player-never-played: "&7&l« &c&lSH &8&l» &7Le joueur &c%player% &7n'a jamais joué sur le serveur."
+  no-warps-on-island: "&7&l« &c&lSH &8&l» &7Votre île n'a &caucun warp&7."
+  editwarp-usage: "&7&l« &c&lSH &8&l» &7Tapez &c/is editwarp <warp> confirmicon &7ou &c/is editwarp <warp> rename <nom>&7."
+  editwarp-rename-usage: "&7&l« &c&lSH &8&l» &7Tapez &c/is editwarp %warp_name% rename <nouveau nom>&7."
+  editwarp-unknown-option: "&7&l« &c&lSH &8&l» &7L'option &c%option% &7n'existe pas, essayez &cconfirmicon &7ou &crename&7."
+  icon-empty-hand: "&7&l« &c&lSH &8&l» &7Prenez en main l'objet qui servira d'&cicône&7."
+  rename-invalid: "&7&l« &c&lSH &8&l» &7Ce nom est &cvide ou trop long &7(&c%max_length% caractères &7visibles au plus)."
+  rename-exists: "&7&l« &c&lSH &8&l» &7Votre île a déjà un warp nommé &c%new_name%&7."
   # Saisie dans le chat : nom et description d'un warp (%line% ligne refusée, %count% lignes déjà saisies)
-  chat-rename-invalid: "&cLe nom du warp est invalide ou trop long (max %max_length% caractères visibles). Réessayez ou tapez 'annuler'."
-  chat-rename-exists: "&cUn warp nommé '&e%new_name%&c' existe déjà sur votre île. Réessayez ou tapez 'annuler'."
-  chat-desc-cleared: "&eDescription (lore) effacée. Tapez une nouvelle ligne, 'fin' pour sauvegarder, ou 'annuler'."
+  chat-rename-invalid: "&7&l« &c&lSH &8&l» &7Ce nom est &cvide ou trop long &7(&c%max_length% caractères &7visibles au plus). Tapez-en un autre, ou &cannuler&7."
+  chat-rename-exists: "&7&l« &c&lSH &8&l» &7Votre île a déjà un warp nommé &c%new_name%&7. Tapez un autre nom, ou &cannuler&7."
+  chat-desc-cleared: "&7&l« &e&lSH &8&l» &7Description &eeffacée&7. Tapez la première ligne, &afin &7pour enregistrer ou &cannuler&7."
   # ajouté à la fin de max-lore-lines-reached quand une ligne est refusée
-  chat-desc-line-ignored: " Ligne ignorée: '&f%line%&c'."
-  chat-desc-lines-added: "&aLigne(s) ajoutée(s). Total: %count%/%max_lines%. Tapez la ligne suivante, '//' pour un saut de ligne, 'clear', 'fin', ou 'annuler'."
+  chat-desc-line-ignored: " &7La ligne &f%line% &7est ignorée."
+  chat-desc-lines-added: "&7&l« &a&lSH &8&l» &a%count%&7/&a%max_lines% &7lignes de description. Tapez la suivante, &afin &7pour enregistrer, &eclear &7pour tout effacer ou &cannuler&7."
 
 # Gestion d'un warp (menu de gestion et commandes)
 manage-warp-messages:
-  renamed: "&7&l« &a&lSH &8&l» &7Le warp &e%old_warp_name% &7a été renommé en &6%new_warp_name%&7."
-  icon-set: "&7&l« &a&lSH &8&l» &7L'icône du warp &e%warp_name% &7a été mise à jour."
-  desc-set: "&7&l« &a&lSH &8&l» &7La description (lore) du warp &e%warp_name% &7a été mise à jour."
-  location-set: "&7&l« &a&lSH &8&l» &7La position du warp &e%warp_name% &7a été définie à votre emplacement actuel."
-  privacy-set: "&7&l« &a&lSH &8&l» &7La visibilité du warp &e%warp_name% &7est maintenant: %status%&7."
-  deleted: "&7&l« &c&lSH &8&l» &7Le warp &c%warp_name% &7a été supprimé avec succès."
-  location-outside-island: "&cVous devez vous trouver sur l'île du warp pour déplacer son emplacement."
-  open-error: "&cErreur critique lors de l'ouverture du menu de gestion de warp."
+  renamed: "&7&l« &a&lSH &8&l» &7Le warp &e%old_warp_name% &7s'appelle maintenant &a%new_warp_name%&7."
+  icon-set: "&7&l« &a&lSH &8&l» &7L'icône du warp &a%warp_name% &7a été mise à jour."
+  desc-set: "&7&l« &a&lSH &8&l» &7La description du warp &a%warp_name% &7a été mise à jour."
+  location-set: "&7&l« &a&lSH &8&l» &7Le warp &a%warp_name% &7mène maintenant là où vous êtes."
+  # %status% : placeholders status-public ou status-private
+  privacy-set: "&7&l« &a&lSH &8&l» &7Le warp &a%warp_name% &7est maintenant %status%&7."
+  deleted: "&7&l« &a&lSH &8&l» &7Le warp &a%warp_name% &7a été supprimé."
+  location-outside-island: "&7&l« &c&lSH &8&l» &7Placez-vous &csur l'île du warp &7pour déplacer son emplacement."
+  open-error: "&7&l« &c&lSH &8&l» &7Le menu de gestion du warp n'a pas pu &cs'ouvrir&7, prévenez le staff."
   # titre du menu vide ouvert à la place
-  open-error-title: "&cErreur Config"
-  warp-mismatch: "&cErreur : Incohérence de warp pour l'action de gestion."
-  delete-mismatch: "&cErreur lors de la confirmation de suppression (incohérence de nom)."
-  unknown-action: "&cAction de gestion inconnue : %action%"
+  open-error-title: "&cMenu mal configuré"
+  warp-mismatch: "&7&l« &c&lSH &8&l» &7Ce menu ne correspond plus au warp, &crouvrez-le&7."
+  delete-mismatch: "&7&l« &c&lSH &8&l» &7Ce menu ne correspond plus au warp, &crouvrez-le&7."
+  unknown-action: "&7&l« &c&lSH &8&l» &7L'action &c%action% &7de ce menu n'existe pas, prévenez le staff."
 
 # Favoris
 favorites:
   messages:
-    added: "&7&l« &a&lSH &8&l» &aJoueur ajouté à vos favoris !"
-    removed: "&7&l« &e&lSH &8&l» &eJoueur retiré de vos favoris."
-    full: "&7&l« &c&lSH &8&l» &cVous avez atteint la limite de 5 favoris."
+    added: "&7&l« &a&lSH &8&l» &7Joueur &aajouté &7à vos favoris."
+    removed: "&7&l« &e&lSH &8&l» &7Joueur &eretiré &7de vos favoris."
+    # %max% : favorites.max-count de config.yml
+    full: "&7&l« &c&lSH &8&l» &7Vous avez déjà &c%max% favoris&7, le maximum. Retirez-en un par Shift-Clic sur sa tête."
 
 # Mise en avant d'un warp
 featured-warps:
   messages:
-    success: "&7&l« &a&lSH &8&l» &7Le warp &e%warp_name% &7maintenant mis en avant pour &6%duration%&7."
-    removed: "&7&l« &c&lSH &8&l» &7Le warp &c%warp_name% &7n'est plus mis en avant."
-    not-enough-money: |-
-      &7&l« &c&lSH &8&l» &cVous n'avez pas assez d'argent.
-      &7&l« &c&lSH &8&l» &cIl vous faut &e%cost% SHCoins&c.
-    already-featured: "&7&l« &c&lSH &8&l» &cLe warp '&e%warp_name%&c' est déjà en avant. Il expire le: &e%feature_expiry_date%&c."
-    not-featured: "&7&l« &c&lSH &8&l» &cLe warp '&e%warp_name%&c' n'est pas mis en avant."
-    no-warps-to-feature: "&7&l« &c&lSH &8&l» &cVous n'avez aucun warp à mettre en avant."
-    expired: "&7&l« &6&lSH &8&l» &6La mise en avant du warp '&e%warp_name%&6' de &e%owner_name%&6 a expiré."
+    success: "&7&l« &a&lSH &8&l» &7Le warp &a%warp_name% &7est mis en avant pour &a%duration%&7."
+    removed: "&7&l« &e&lSH &8&l» &7Le warp &e%warp_name% &7n'est plus mis en avant."
+    not-enough-money: "&7&l« &c&lSH &8&l» &7Il vous faut &c%cost% SHCoins &7pour mettre ce warp en avant."
+    already-featured: "&7&l« &c&lSH &8&l» &7Le warp &c%warp_name% &7est déjà mis en avant, jusqu'au &c%feature_expiry_date%&7."
+    not-featured: "&7&l« &c&lSH &8&l» &7Le warp &c%warp_name% &7n'est pas mis en avant."
+    # le warp est privé : absent de la liste, une mise en avant ne servirait à rien
+    private-warp: "&7&l« &c&lSH &8&l» &7Le warp &c%warp_name% &7est privé, rendez-le public pour le mettre en avant."
+    expired: "&7&l« &6&lSH &8&l» &7La mise en avant du warp &6%warp_name% &7de &6%owner_name% &7est terminée."
 
 # Menu de confirmation de la mise en avant
 feature-confirmation-gui-texts:
@@ -137,19 +143,22 @@ placeholders:
   # %island_rating_formatted% et %island_level_formatted% d'une île introuvable
   island-not-available: "&cN/A"
   # %online_status%
-  online: "&aEn Ligne"
-  offline: "&cHors Ligne"
+  online: "&aEn ligne"
+  offline: "&cHors ligne"
   # %warp_description_line_1% d'un warp sans description
   no-description: "&7Aucune description."
   # %warp_status_text%
   make-public: "&aRendre Public"
   make-private: "&cRendre Privé"
   # %warp_current_status% et %status%
-  status-private: "&cPrivé"
-  status-public: "&aPublic"
+  status-private: "&cprivé"
+  status-public: "&apublic"
   # %feature_status_text%
   feature-remove: "&cRetirer Mise en Avant"
   feature-add: "&6Mettre en Avant"
+  # %feature_state% du menu de gestion : warp mis en avant (%date% échéance), ou non
+  feature-state-on: "&7En avant jusqu'au &f%date%"
+  feature-state-off: "&7Pas mis en avant pour le moment"
   # durées (%duration%, %feature_duration_formatted%) : sans fin, échue, mot %j de duration-format
   duration-permanent: "Permanent"
   duration-expired: "Expiré"
@@ -167,15 +176,15 @@ dialogues:
   renommer:
     titre: "&6&lRenommer le warp"
     corps:
-    - "&7Warp actuel : &e%warp_name%"
-    - "&7Longueur maximale : &6%max_length% caractères visibles&7. Vous pouvez y inclure des &bcodes couleurs&7."
+    - "&7Nom actuel du warp &e%warp_name%&7."
+    - "&7Au plus &6%max_length% caractères visibles&7, les &bcodes couleurs &7sont permis."
     champ: "&fNouveau nom"
   description:
     titre: "&2&lDescription du warp"
     corps:
-    - "&7Warp : &e%warp_name%"
-    - "&7Une ligne de description par ligne du champ, &6%max_lines% lignes maximum&7. Chaque ligne est grise sauf si elle commence par un &bcode couleur&7."
-    - "&7Laissez le champ vide pour effacer la description."
+    - "&7Description du warp &e%warp_name%&7."
+    - "&7Une ligne du champ par ligne de description, &6%max_lines% lignes &7au plus. Une ligne est grise sauf si elle commence par un &bcode couleur&7."
+    - "&7Videz le champ pour effacer la description."
     champ: "&fDescription"
   suppression:
     titre: "&4&lSupprimer le warp ?"
@@ -185,10 +194,10 @@ dialogues:
     oui: "&c&lOui, supprimer"
     non: "&a&lNon, annuler"
   erreurs:
-    nom-invalide: "&cLe nom du warp est invalide ou trop long (max %max_length% caractères visibles)."
-    nom-existe: "&cUn warp nommé '&e%new_name%&c' existe déjà sur votre île."
+    nom-invalide: "&cCe nom est vide ou trop long (%max_length% caractères visibles au plus)."
+    nom-existe: "&cVotre île a déjà un warp nommé &e%new_name%&c."
     description-trop-longue: "&cLa description est trop longue."
-    description-lignes: "&cVous avez atteint le nombre maximum de &e%max_lines% &clignes pour la description."
+    description-lignes: "&cLa description a plus de &e%max_lines% &clignes, le maximum."
   messages:
     expire: "&7&l« &e&lSH &8&l» &7Cette fenêtre a &eexpiré&7, recommencez l'action."
     erreur: "&7&l« &c&lSH &8&l» &7Une &cerreur &7est survenue, recommencez l'action."

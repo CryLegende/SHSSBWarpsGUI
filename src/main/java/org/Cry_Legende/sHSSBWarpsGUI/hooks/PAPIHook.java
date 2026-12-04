@@ -3,7 +3,6 @@ package org.Cry_Legende.sHSSBWarpsGUI.hooks;
 import me.clip.placeholderapi.PlaceholderAPI;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
 import org.bukkit.OfflinePlayer;
-import org.bukkit.entity.Player;
 
 import java.util.List;
 import java.util.stream.Collectors;

@@ -1,37 +1,60 @@
 package org.Cry_Legende.sHSSBWarpsGUI.gui;
 
-import com.bgsoftware.superiorskyblock.api.SuperiorSkyblockAPI;
 import com.bgsoftware.superiorskyblock.api.island.Island;
 import com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp;
-import com.bgsoftware.superiorskyblock.api.wrappers.SuperiorPlayer;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
+import org.Cry_Legende.sHSSBWarpsGUI.config.ConfigManager;
 import org.Cry_Legende.sHSSBWarpsGUI.config.ItemConfig;
 import org.Cry_Legende.sHSSBWarpsGUI.hooks.SkinHeads;
+import org.Cry_Legende.sHSSBWarpsGUI.managers.FavoritesManager;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpManager;
-// ItemStackBuilder n'est pas importé car buildItemFromConfig est dans BaseGUI
-import org.bukkit.Bukkit;
+import org.Cry_Legende.sHSSBWarpsGUI.utils.ChatUtils;
+import org.Cry_Legende.sHSSBWarpsGUI.utils.WarpRules;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
+/**
+ * Liste des warps de tous les joueurs : une tête par chef d'île qui a au moins un warp public, et en haut la ligne des
+ * favoris du joueur. Un shift-clic sur une tête ajoute ou retire le favori dans le menu ouvert, sans changer de page.
+ */
 public class MainWarpsGUI extends BaseGUI {
 
     public MainWarpsGUI(SHSSBWarpsGUI plugin, Player viewer, List<WarpManager.PlayerWarpData> warpsData) {
         super(plugin, viewer, plugin.getConfigManager().mainGuiConfig, warpsData, null);
     }
 
+    @SuppressWarnings("unchecked")
+    private List<WarpManager.PlayerWarpData> data() {
+        return itemsToDisplay == null ? List.of() : (List<WarpManager.PlayerWarpData>) itemsToDisplay;
+    }
+
+    /** Chefs d'île de la liste, tels que le menu les montre. */
+    public Set<UUID> shownOwners() {
+        Set<UUID> owners = new HashSet<>();
+        for (WarpManager.PlayerWarpData data : data()) {
+            owners.add(data.getOwner().getUniqueId());
+        }
+        return owners;
+    }
+
     /**
      * Met à jour la ligne d'un joueur après un changement de ses warps (suppression) : sans cela, le menu rouvert par
      * « Retour » garderait le nombre de warps d'avant. Le joueur disparaît de la liste s'il n'a plus de warp public.
      */
-    @SuppressWarnings("unchecked")
     public void refreshOwner(UUID ownerId) {
         if (itemsToDisplay == null) return;
-        List<WarpManager.PlayerWarpData> data = new ArrayList<>((List<WarpManager.PlayerWarpData>) itemsToDisplay);
+        List<WarpManager.PlayerWarpData> data = new ArrayList<>(data());
         int index = -1;
         for (int i = 0; i < data.size(); i++) {
             if (data.get(i).getOwner().getUniqueId().equals(ownerId)) {
@@ -41,8 +64,7 @@ public class MainWarpsGUI extends BaseGUI {
         }
         if (index < 0) return;
 
-        SuperiorPlayer superiorOwner = SuperiorSkyblockAPI.getPlayers().getSuperiorPlayer(ownerId);
-        Island island = superiorOwner == null ? null : superiorOwner.getIsland();
+        Island island = WarpRules.ownedIsland(ownerId);
         List<IslandWarp> publicWarps = island == null ? new ArrayList<>() : island.getIslandWarps().values().stream()
             .filter(warp -> !warp.hasPrivateFlag())
             .collect(Collectors.toList());
@@ -65,41 +87,79 @@ public class MainWarpsGUI extends BaseGUI {
 
     @Override
     protected void createAndFillInventory() {
-        // 1. Crée l'inventaire standard
         super.createAndFillInventory();
+        fillFavoritesRow();
+    }
 
-        // 2. Gestion de la ligne de Favoris (Ligne 0: Slots 0-8)
+    /** Redessine le menu ouvert sans le rouvrir : même page, même titre. */
+    public void redraw() {
+        if (inventory == null) return;
+        inventory.clear();
+        fillStaticItems();
+        fillDynamicItems();
+        updateNavigationButtonsState();
+        fillFavoritesRow();
+    }
+
+    /**
+     * Ligne des favoris : les favoris du joueur que la liste montre (dans l'ordre de la liste), une tête par case. Rien
+     * ne change dans la ligne tant qu'aucun favori n'est montré.
+     */
+    private void fillFavoritesRow() {
         List<UUID> favorites = plugin.getFavoritesManager().getFavorites(viewer.getUniqueId());
-
         if (favorites.isEmpty()) return;
 
-        ItemConfig separatorCfg = plugin.getConfigManager().favoriteSeparatorConfig;
-        ItemStack separator = buildItemFromConfig(separatorCfg, viewer, null);
+        List<Integer> favSlots = plugin.getConfigManager().favoriteSlots;
+        List<WarpManager.PlayerWarpData> shown = data().stream()
+            .filter(d -> favorites.contains(d.getOwner().getUniqueId()))
+            .limit(favSlots.size())
+            .collect(Collectors.toList());
+        if (shown.isEmpty()) return;
 
+        ItemStack separator = buildItemFromConfig(plugin.getConfigManager().favoriteSeparatorConfig, viewer, null);
         for (int slot : plugin.getConfigManager().favoriteSeparatorSlots) {
             if (slot >= 0 && slot < inventory.getSize()) inventory.setItem(slot, separator);
         }
 
-        List<WarpManager.PlayerWarpData> allData = (List<WarpManager.PlayerWarpData>) itemsToDisplay;
-        List<Integer> favSlots = plugin.getConfigManager().favoriteSlots;
-        List<WarpManager.PlayerWarpData> favoriteWarpsData = allData.stream()
-            .filter(d -> favorites.contains(d.getOwner().getUniqueId()))
-            .limit(favSlots.size())
-            .collect(Collectors.toList());
-
-        for (int i = 0; i < favoriteWarpsData.size(); i++) {
-            if (i >= favSlots.size()) break;
-            if (favSlots.get(i) < 0 || favSlots.get(i) >= inventory.getSize()) continue;
-
-            WarpManager.PlayerWarpData data = favoriteWarpsData.get(i);
-            OfflinePlayer owner = data.getOwner();
-
-            boolean isFeatured = data.hasFeaturedWarp();
-            ItemConfig templateToUse = isFeatured ? guiConfig.featuredDynamicItemTemplate : guiConfig.dynamicItemTemplate;
-
-            ItemStack headItem = createDynamicItem(data, owner, templateToUse);
-            inventory.setItem(favSlots.get(i), headItem);
+        for (int i = 0; i < shown.size(); i++) {
+            int slot = favSlots.get(i);
+            if (slot < 0 || slot >= inventory.getSize()) continue;
+            WarpManager.PlayerWarpData data = shown.get(i);
+            ItemConfig template = data.hasFeaturedWarp() && guiConfig.featuredDynamicItemTemplate != null
+                ? guiConfig.featuredDynamicItemTemplate : guiConfig.dynamicItemTemplate;
+            inventory.setItem(slot, createDynamicItem(data, data.getOwner(), template));
         }
+    }
+
+    /**
+     * Shift-clic sur une tête : ajoute ou retire le favori, puis redessine le menu ouvert. Seuls les favoris que la
+     * liste montre comptent dans la limite.
+     */
+    public void toggleFavorite(Player player, UUID target) {
+        ConfigManager cfg = plugin.getConfigManager();
+        if (player.getUniqueId().equals(target)) {
+            ChatUtils.sendMessage(player, cfg.text("messages.favorite-self"));
+            cfg.play(player, "refus");
+            return;
+        }
+        Set<UUID> shown = shownOwners();
+        FavoritesManager.Toggle result = plugin.getFavoritesManager().toggle(player.getUniqueId(), target, shown::contains);
+        switch (result) {
+            case ADDED -> {
+                ChatUtils.sendMessage(player, cfg.msgFavoriteAdded);
+                cfg.play(player, "clic");
+            }
+            case REMOVED -> {
+                ChatUtils.sendMessage(player, cfg.msgFavoriteRemoved);
+                cfg.play(player, "clic-off");
+            }
+            case FULL -> {
+                ChatUtils.sendMessage(player, cfg.msgFavoriteFull.replace("%max%", String.valueOf(cfg.favoritesMaxCount)));
+                cfg.play(player, "refus");
+                return;
+            }
+        }
+        redraw();
     }
 
     @Override
@@ -119,28 +179,20 @@ public class MainWarpsGUI extends BaseGUI {
         }
         customPlaceholders.put("%online_status%", onlineStatus);
 
-        // --- Gestion du Lore ---
         List<String> loreToUse = new ArrayList<>(baseItemConfig.loreTemplate);
-
         boolean isFavorite = plugin.getFavoritesManager().isFavorite(viewer.getUniqueId(), placeholderContext.getUniqueId());
 
-        // 1. Indicateur "Est Favori" (Toujours avant l'instruction)
+        // « Dans vos favoris », puis l'instruction du shift-clic : mettre en favori, ou retirer
         if (isFavorite) {
             List<String> favIndicator = plugin.getConfigManager().loreLineFavorite;
             if (favIndicator != null && !favIndicator.isEmpty()) {
                 loreToUse.addAll(favIndicator);
             }
-        }
-
-        // 2. Instruction Shift-Clic (Dynamique : Ajouter OU Retirer)
-        if (isFavorite) {
-            // Message pour retirer
             String msgRemove = plugin.getConfigManager().msgLoreShiftClickUnfavorite;
             if (msgRemove != null && !msgRemove.isEmpty()) {
                 loreToUse.add(msgRemove);
             }
         } else {
-            // Message pour ajouter
             String msgAdd = plugin.getConfigManager().msgLoreShiftClickFavorite;
             if (msgAdd != null && !msgAdd.isEmpty()) {
                 loreToUse.add(msgAdd);

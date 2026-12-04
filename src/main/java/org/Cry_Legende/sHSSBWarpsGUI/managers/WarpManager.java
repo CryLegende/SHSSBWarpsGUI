@@ -8,7 +8,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -64,9 +63,9 @@ public class WarpManager {
     }
 
     /**
-     * Warps publics par propriétaire d'île. Le parcours de toutes les îles (SuperiorSkyblock2) se fait hors du thread
-     * principal ; le reste (joueurs hors ligne, état en ligne, mises en avant) utilise l'API Bukkit et se fait sur le
-     * thread principal : le futur retourné se termine donc sur le thread principal.
+     * Warps publics par chef d'île (le tri est fait par l'appelant, qui connaît le joueur). Le parcours de toutes les îles
+     * (SuperiorSkyblock2) se fait hors du fil principal ; le reste (joueurs hors ligne, état en ligne, mises en avant)
+     * utilise l'API Bukkit et se fait sur le fil principal : le futur retourné se termine donc sur le fil principal.
      */
     public CompletableFuture<List<PlayerWarpData>> getAllWarpsSorted() {
         CompletableFuture<List<OwnerWarps>> collected = new CompletableFuture<>();
@@ -129,12 +128,6 @@ public class WarpManager {
             boolean online = owner.isOnline() || plugin.isRemoteOnline(entry.ownerId());
             playerDataList.add(new PlayerWarpData(owner, entry.ownerName(), accessibleWarps, online, isAnyWarpFeatured));
         }
-
-        // Mis en avant d'abord, puis en ligne, puis par nom ; les noms inconnus en dernier
-        playerDataList.sort(Comparator
-            .comparing((PlayerWarpData d) -> !d.hasFeaturedWarp())
-            .thenComparing(d -> !d.isOnline())
-            .thenComparing(PlayerWarpData::getOwnerName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));
         return playerDataList;
     }
 }

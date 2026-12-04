@@ -120,6 +120,32 @@ public final class WarpDatabase {
         }
     }
 
+    /** Retire ce chef d'île des favoris de tous les joueurs. */
+    public void removeFavoriteTarget(UUID target) throws SQLException {
+        try (Connection c = pool.getConnection();
+             PreparedStatement ps = c.prepareStatement("DELETE FROM shssbwarps_favorites WHERE target = ?")) {
+            ps.setString(1, target.toString());
+            ps.executeUpdate();
+        }
+    }
+
+    /** Chefs d'île gardés en favori par au moins un joueur. */
+    public List<UUID> loadFavoriteTargets() throws SQLException {
+        List<UUID> targets = new ArrayList<>();
+        try (Connection c = pool.getConnection();
+             PreparedStatement ps = c.prepareStatement("SELECT DISTINCT target FROM shssbwarps_favorites");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                try {
+                    targets.add(UUID.fromString(rs.getString(1)));
+                } catch (IllegalArgumentException invalid) {
+                    // ligne illisible : ignorée
+                }
+            }
+        }
+        return targets;
+    }
+
     // ------------------------------------------------------------------ visites
 
     /** Ajoute une visite par incrément atomique et rend le total qui en résulte (celui de tous les serveurs). */
@@ -137,6 +163,60 @@ public final class WarpDatabase {
                 try (ResultSet rs = ps.executeQuery()) {
                     return rs.next() ? rs.getInt(1) : 1;
                 }
+            }
+        }
+    }
+
+    /** Compteur d'un warp qui n'existe plus. */
+    public void removeVisits(UUID owner, String warpKey) throws SQLException {
+        try (Connection c = pool.getConnection();
+             PreparedStatement ps = c.prepareStatement("DELETE FROM shssbwarps_visits WHERE owner = ? AND warp = ?")) {
+            ps.setString(1, owner.toString());
+            ps.setString(2, warpKey);
+            ps.executeUpdate();
+        }
+    }
+
+    /**
+     * Le compteur passe au nouveau nom du warp (il remplace celui d'un ancien warp supprimé du même nom). Transaction
+     * rejouable sans effet : une fois l'ancienne ligne partie, il n'y a plus rien à déplacer.
+     */
+    public void renameVisits(UUID owner, String oldKey, String newKey) throws SQLException {
+        try (Connection c = pool.getConnection()) {
+            c.setAutoCommit(false);
+            try {
+                Integer visits = null;
+                try (PreparedStatement ps = c.prepareStatement("SELECT visits FROM shssbwarps_visits WHERE owner = ? AND warp = ? FOR UPDATE")) {
+                    ps.setString(1, owner.toString());
+                    ps.setString(2, oldKey);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            visits = rs.getInt(1);
+                        }
+                    }
+                }
+                if (visits == null) {
+                    c.rollback();
+                    return;
+                }
+                try (PreparedStatement ps = c.prepareStatement("INSERT INTO shssbwarps_visits (owner, warp, visits) VALUES (?, ?, ?) "
+                    + "ON DUPLICATE KEY UPDATE visits = VALUES(visits)")) {
+                    ps.setString(1, owner.toString());
+                    ps.setString(2, newKey);
+                    ps.setInt(3, visits);
+                    ps.executeUpdate();
+                }
+                try (PreparedStatement ps = c.prepareStatement("DELETE FROM shssbwarps_visits WHERE owner = ? AND warp = ?")) {
+                    ps.setString(1, owner.toString());
+                    ps.setString(2, oldKey);
+                    ps.executeUpdate();
+                }
+                c.commit();
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
             }
         }
     }
@@ -197,6 +277,55 @@ public final class WarpDatabase {
             ps.setString(1, owner.toString());
             ps.setString(2, key(warpName));
             ps.executeUpdate();
+        }
+    }
+
+    /**
+     * La mise en avant passe au nouveau nom du warp, avec la même échéance (elle remplace celle d'un ancien warp supprimé
+     * du même nom). Transaction rejouable sans effet.
+     */
+    public void renameFeatured(UUID owner, String oldName, String newName) throws SQLException {
+        String oldKey = key(oldName);
+        String newKey = key(newName);
+        try (Connection c = pool.getConnection()) {
+            c.setAutoCommit(false);
+            try {
+                Long expiry = null;
+                try (PreparedStatement ps = c.prepareStatement("SELECT expiry FROM shssbwarps_featured WHERE owner = ? AND warp = ? FOR UPDATE")) {
+                    ps.setString(1, owner.toString());
+                    ps.setString(2, oldKey);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            expiry = rs.getLong(1);
+                        }
+                    }
+                }
+                if (expiry == null) {
+                    c.rollback();
+                    return;
+                }
+                try (PreparedStatement ps = c.prepareStatement("INSERT INTO shssbwarps_featured (owner, warp, warp_name, expiry) VALUES (?, ?, ?, ?) "
+                    + "ON DUPLICATE KEY UPDATE warp_name = VALUES(warp_name), expiry = VALUES(expiry)")) {
+                    ps.setString(1, owner.toString());
+                    ps.setString(2, newKey);
+                    ps.setString(3, newName);
+                    ps.setLong(4, expiry);
+                    ps.executeUpdate();
+                }
+                if (!oldKey.equals(newKey)) {
+                    try (PreparedStatement ps = c.prepareStatement("DELETE FROM shssbwarps_featured WHERE owner = ? AND warp = ?")) {
+                        ps.setString(1, owner.toString());
+                        ps.setString(2, oldKey);
+                        ps.executeUpdate();
+                    }
+                }
+                c.commit();
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
+            }
         }
     }
 

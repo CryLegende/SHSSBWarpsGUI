@@ -1,10 +1,10 @@
 package org.Cry_Legende.sHSSBWarpsGUI.managers;
 
-import com.bgsoftware.superiorskyblock.api.SuperiorSkyblockAPI;
 import com.bgsoftware.superiorskyblock.api.island.Island;
 import com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp;
 import com.bgsoftware.superiorskyblock.api.wrappers.SuperiorPlayer;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
+import org.Cry_Legende.sHSSBWarpsGUI.utils.WarpRules;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -16,17 +16,36 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+/**
+ * Compteurs de visites des warps, par chef d'île et par nom de warp (en minuscules). Une visite compte quand le joueur
+ * arrive au warp, au plus une fois par joueur et par warp pendant {@code visit-counter.cooldown-seconds} ; les membres
+ * de l'île ne comptent pas.
+ */
 public class WarpVisitManager {
 
-    /** Mode réseau : chaque visite est ajoutée par incrément atomique dans la base commune au lieu du fichier. */
+    /** Mode réseau : chaque changement passe par la base commune au lieu du fichier. */
     public interface Sink {
 
+        /** Une visite, ajoutée par incrément atomique. */
         void counted(UUID owner, String warpKey);
+
+        /** Compteur d'un warp qui n'existe plus. */
+        void removed(UUID owner, String warpKey);
+
+        /** Le compteur suit le warp renommé. */
+        void renamed(UUID owner, String oldKey, String newKey);
+    }
+
+    /** Un compteur : chef d'île et nom du warp en minuscules. */
+    public record Entry(UUID owner, String warpKey) {
     }
 
     private final SHSSBWarpsGUI plugin;
@@ -35,55 +54,53 @@ public class WarpVisitManager {
     private final Map<UUID, Map<String, Integer>> visitCounts = new ConcurrentHashMap<>();
     private final Map<UUID, Map<String, Long>> visitCooldowns = new ConcurrentHashMap<>();
 
-    private final long cooldownMillis;
     private final AtomicBoolean dirty = new AtomicBoolean(false);
     private volatile Sink sink;
 
     public WarpVisitManager(SHSSBWarpsGUI plugin) {
         this.plugin = plugin;
         this.visitsFile = new File(plugin.getDataFolder(), "warp_visits.yml");
-        // Correction ici pour utiliser la variable qui est maintenant correctement chargée
-        this.cooldownMillis = plugin.getConfigManager().visitCounterCooldownSeconds * 1000L;
         loadVisits();
         startMaintenanceTask();
     }
 
+    /** Clé d'un warp dans les compteurs (et dans la base du réseau). */
+    public static String key(String warpName) {
+        return warpName.toLowerCase(Locale.ROOT);
+    }
+
     public void loadVisits() {
-        if (!visitsFile.exists()) {
-            try {
-                visitsFile.getParentFile().mkdirs();
-                visitsFile.createNewFile();
-            } catch (IOException e) {
-                plugin.getLogger().severe("Impossible de créer le fichier warp_visits.yml: " + e.getMessage());
-                return;
-            }
+        visitCounts.clear();
+        if (!visitsFile.isFile()) {
+            return;
         }
         FileConfiguration visitsConfig = YamlConfiguration.loadConfiguration(visitsFile);
-        visitCounts.clear();
         ConfigurationSection visitsSection = visitsConfig.getConfigurationSection("visits");
-        if (visitsSection != null) {
-            for (String ownerUuidStr : visitsSection.getKeys(false)) {
-                try {
-                    UUID ownerUuid = UUID.fromString(ownerUuidStr);
-                    ConfigurationSection warpsSection = visitsSection.getConfigurationSection(ownerUuidStr);
-                    if (warpsSection != null) {
-                        Map<String, Integer> warpVisits = new ConcurrentHashMap<>();
-                        for (String warpName : warpsSection.getKeys(false)) {
-                            warpVisits.put(warpName.toLowerCase(), warpsSection.getInt(warpName));
-                        }
+        if (visitsSection == null) {
+            return;
+        }
+        for (String ownerUuidStr : visitsSection.getKeys(false)) {
+            try {
+                UUID ownerUuid = UUID.fromString(ownerUuidStr);
+                ConfigurationSection warpsSection = visitsSection.getConfigurationSection(ownerUuidStr);
+                if (warpsSection != null) {
+                    Map<String, Integer> warpVisits = new ConcurrentHashMap<>();
+                    for (String warpName : warpsSection.getKeys(false)) {
+                        warpVisits.put(key(warpName), warpsSection.getInt(warpName));
+                    }
+                    if (!warpVisits.isEmpty()) {
                         visitCounts.put(ownerUuid, warpVisits);
                     }
-                } catch (IllegalArgumentException e) {
-                    plugin.getLogger().warning("UUID invalide dans warp_visits.yml: " + ownerUuidStr);
                 }
+            } catch (IllegalArgumentException e) {
+                plugin.getLogger().warning("UUID invalide dans warp_visits.yml : " + ownerUuidStr);
             }
         }
-        plugin.getLogger().info(visitCounts.size() + " enregistrements de visites de warps chargés.");
     }
 
     /**
      * Écrit les compteurs sur le disque (copie des compteurs en mémoire, fichier temporaire puis remplacement : un arrêt
-     * brutal ne tronque pas le fichier). Peut être appelée hors du thread principal.
+     * brutal ne tronque pas le fichier). Peut être appelée hors du fil principal.
      */
     public synchronized void saveVisits() {
         if (sink != null) {
@@ -94,8 +111,10 @@ public class WarpVisitManager {
         ConfigurationSection visitsSection = config.createSection("visits");
 
         visitCounts.forEach((ownerUuid, warpMap) -> {
-            ConfigurationSection ownerSection = visitsSection.createSection(ownerUuid.toString());
-            warpMap.forEach(ownerSection::set);
+            if (!warpMap.isEmpty()) {
+                ConfigurationSection ownerSection = visitsSection.createSection(ownerUuid.toString());
+                warpMap.forEach(ownerSection::set);
+            }
         });
 
         try {
@@ -108,13 +127,13 @@ public class WarpVisitManager {
             }
         } catch (IOException e) {
             dirty.set(true);
-            plugin.getLogger().severe("Impossible de sauvegarder le fichier warp_visits.yml: " + e.getMessage());
+            plugin.getLogger().severe("Impossible de sauvegarder le fichier warp_visits.yml : " + e.getMessage());
         }
     }
 
     /**
-     * Toutes les cinq minutes : sauvegarde si des visites ont été comptées (un arrêt brutal du serveur ne perd plus toute
-     * la session) et oubli des cooldowns expirés (sans cela la table grossirait avec chaque couple visiteur/warp).
+     * Toutes les cinq minutes : sauvegarde si des compteurs ont changé (un arrêt brutal du serveur ne perd pas toute la
+     * session) et oubli des délais expirés (sans cela la table grossirait avec chaque couple visiteur/warp).
      */
     private void startMaintenanceTask() {
         plugin.getServer().getScheduler().runTaskTimerAsynchronously(plugin, () -> {
@@ -149,53 +168,97 @@ public class WarpVisitManager {
 
     public int getVisitCount(UUID ownerUuid, String warpName) {
         Map<String, Integer> ownerWarps = visitCounts.get(ownerUuid);
-        return ownerWarps == null ? 0 : ownerWarps.getOrDefault(warpName.toLowerCase(), 0);
+        return ownerWarps == null ? 0 : ownerWarps.getOrDefault(key(warpName), 0);
     }
 
+    /** Copie de la liste des compteurs (pour retirer ceux des warps qui n'existent plus). */
+    public List<Entry> entries() {
+        List<Entry> entries = new ArrayList<>();
+        visitCounts.forEach((owner, warps) -> warps.keySet().forEach(warp -> entries.add(new Entry(owner, warp))));
+        return entries;
+    }
+
+    /** Le warp n'existe plus : son compteur est retiré. */
+    public void remove(UUID owner, String warpName) {
+        String warpKey = key(warpName);
+        Map<String, Integer> warps = visitCounts.get(owner);
+        boolean had = warps != null && warps.remove(warpKey) != null;
+        if (warps != null && warps.isEmpty()) {
+            visitCounts.remove(owner, warps);
+        }
+        Sink network = sink;
+        if (network != null) {
+            network.removed(owner, warpKey);
+        } else if (had) {
+            dirty.set(true);
+        }
+    }
+
+    /**
+     * Le warp a été renommé : son compteur passe au nouveau nom. Un compteur resté au nouveau nom (ancien warp supprimé
+     * du même nom) n'est pas celui de ce warp et disparaît.
+     */
+    public void rename(UUID owner, String oldName, String newName) {
+        String oldKey = key(oldName);
+        String newKey = key(newName);
+        if (oldKey.equals(newKey)) {
+            return;
+        }
+        Map<String, Integer> warps = visitCounts.get(owner);
+        boolean changed = false;
+        if (warps != null) {
+            Integer count = warps.remove(oldKey);
+            if (count != null) {
+                warps.put(newKey, count);
+                changed = true;
+            } else {
+                changed = warps.remove(newKey) != null;
+            }
+        }
+        Sink network = sink;
+        if (network != null) {
+            network.renamed(owner, oldKey, newKey);
+        } else if (changed) {
+            dirty.set(true);
+        }
+    }
+
+    /**
+     * Compte une visite du joueur arrivé au warp : pas pour un membre de l'île, au plus une fois par joueur et par warp
+     * pendant le délai de visit-counter.
+     */
     public void incrementVisitCount(Player visitor, IslandWarp warp) {
-        // Correction ici pour utiliser la variable qui est maintenant correctement chargée
         if (!plugin.getConfigManager().visitCounterEnabled) {
             return;
         }
-
         Island island = warp.getIsland();
-        if (island == null || island.getOwner() == null) {
+        UUID ownerUuid = island == null ? null : WarpRules.ownerOf(island);
+        if (ownerUuid == null) {
             return;
         }
-
-        // --- CORRECTION DE L'ERREUR DE TYPE ---
-        SuperiorPlayer sVisitor = SuperiorSkyblockAPI.getPlayers().getSuperiorPlayer(visitor);
-        if (sVisitor == null) {
-            return; // Ne devrait pas arriver si le joueur est en ligne, mais sécurité
-        }
-        // Utiliser sVisitor (SuperiorPlayer) au lieu de visitor (Player)
-        if (island.isMember(sVisitor)) {
+        SuperiorPlayer sVisitor = WarpRules.known(visitor.getUniqueId());
+        if (sVisitor == null || island.isMember(sVisitor)) {
             return;
         }
-        // --- FIN DE LA CORRECTION ---
 
         UUID visitorUuid = visitor.getUniqueId();
-        UUID ownerUuid = island.getOwner().getUniqueId();
-        String warpName = warp.getName().toLowerCase();
-        String uniqueWarpId = ownerUuid + ":" + warpName;
+        String warpKey = key(warp.getName());
+        String uniqueWarpId = ownerUuid + ":" + warpKey;
 
         long now = System.currentTimeMillis();
-        long expiry = visitCooldowns.computeIfAbsent(visitorUuid, k -> new ConcurrentHashMap<>()).getOrDefault(uniqueWarpId, 0L);
-
-        if (now < expiry) {
-            return; // En cooldown
+        Map<String, Long> cooldowns = visitCooldowns.computeIfAbsent(visitorUuid, k -> new ConcurrentHashMap<>());
+        Long expiry = cooldowns.get(uniqueWarpId);
+        if (expiry != null && now < expiry) {
+            return;
         }
+        cooldowns.put(uniqueWarpId, now + plugin.getConfigManager().visitCounterCooldownSeconds * 1000L);
 
-        Map<String, Integer> ownerWarps = visitCounts.computeIfAbsent(ownerUuid, k -> new ConcurrentHashMap<>());
-        int newCount = ownerWarps.getOrDefault(warpName, 0) + 1;
-        ownerWarps.put(warpName, newCount);
+        visitCounts.computeIfAbsent(ownerUuid, k -> new ConcurrentHashMap<>()).merge(warpKey, 1, Integer::sum);
         Sink network = sink;
         if (network == null) {
             dirty.set(true);
         } else {
-            network.counted(ownerUuid, warpName);
+            network.counted(ownerUuid, warpKey);
         }
-
-        visitCooldowns.computeIfAbsent(visitorUuid, k -> new ConcurrentHashMap<>()).put(uniqueWarpId, now + this.cooldownMillis);
     }
 }
