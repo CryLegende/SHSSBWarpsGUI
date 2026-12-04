@@ -133,7 +133,7 @@ plugins/SHSSBWarpsGUI/
 
 La section `reseau` (mode réseau, base de données, délais) ne sert qu'avec SHNetwork et demande un redémarrage ; ses textes (import, warp payant) restent dans `config.yml`.
 
-Le plugin ne réécrit jamais le `config.yml` ni le `messages.yml` du serveur : toute clé absente d'un fichier (la section entière ou une seule ligne) est lue dans le fichier embarqué dans le jar, sans rien y copier, et les fenêtres gardent donc leurs textes (titre, boutons, champ, erreurs). Pour personnaliser un texte ou un réglage, ajoutez la clé (ou toute la section) dans le fichier du serveur : elle l'emporte sur celle du jar. Quand `messages.yml` n'existe pas encore, il est créé avec les textes des sections de messages de `config.yml` quand elles s'y trouvent.
+Une option ou un texte qu'une version du plugin apporte est ajouté seul au `config.yml` ou au `messages.yml` du serveur, avec son commentaire, à côté des options voisines ; les valeurs, les commentaires et la mise en page du fichier du serveur ne changent pas (les objets d'exemple des menus ne sont jamais recopiés). Une clé qui manque encore est lue dans le fichier embarqué dans le jar. Quand `messages.yml` n'existe pas encore, il est créé avec les textes des sections de messages de `config.yml` quand elles s'y trouvent.
 
 ## Compilation
 
