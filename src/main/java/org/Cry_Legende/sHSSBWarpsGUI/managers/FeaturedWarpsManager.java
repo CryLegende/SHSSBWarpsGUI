@@ -29,6 +29,9 @@ public class FeaturedWarpsManager {
         /** Le warp a été renommé : sa mise en avant suit son nouveau nom. */
         void renamed(UUID ownerUUID, String oldName, String newName);
 
+        /** L'île a changé de chef : ses mises en avant passent au nouveau chef, avec leur échéance. */
+        void ownerChanged(UUID oldOwner, UUID newOwner);
+
         /** Une mise en avant est échue : un seul serveur la retire de la base et prévient le propriétaire. */
         void expired(FeaturedWarpEntry entry);
 
@@ -240,6 +243,52 @@ public class FeaturedWarpsManager {
         } else if (entry != null) {
             saveFeaturedWarps();
         }
+    }
+
+    /**
+     * L'île a changé de chef : ses mises en avant (payées) passent au nouveau chef, avec leur échéance. Pour un même nom
+     * de warp, l'échéance la plus tardive est gardée.
+     */
+    public void moveOwner(UUID oldOwner, UUID newOwner) {
+        if (oldOwner.equals(newOwner)) {
+            return;
+        }
+        boolean hadOld = featuredWarps.stream().anyMatch(e -> e.ownerUUID.equals(oldOwner));
+        if (hadOld) {
+            Set<FeaturedWarpEntry> after = movedEntries(new ArrayList<>(featuredWarps), oldOwner, newOwner);
+            featuredWarps.removeIf(e -> e.ownerUUID.equals(oldOwner) || e.ownerUUID.equals(newOwner));
+            for (FeaturedWarpEntry entry : after) {
+                if (entry.ownerUUID.equals(newOwner)) {
+                    featuredWarps.add(entry);
+                }
+            }
+        }
+        Sink network = sink;
+        if (network != null) {
+            network.ownerChanged(oldOwner, newOwner);
+        } else if (hadOld) {
+            saveFeaturedWarps();
+        }
+    }
+
+    /** Mises en avant après le changement de chef : celles de l'ancien chef au nom du nouveau, échéance la plus tardive. */
+    static Set<FeaturedWarpEntry> movedEntries(Collection<FeaturedWarpEntry> entries, UUID oldOwner, UUID newOwner) {
+        Map<String, FeaturedWarpEntry> byWarp = new LinkedHashMap<>();
+        Set<FeaturedWarpEntry> result = new HashSet<>();
+        for (FeaturedWarpEntry entry : entries) {
+            if (entry.ownerUUID.equals(oldOwner) || entry.ownerUUID.equals(newOwner)) {
+                String key = entry.warpName.toLowerCase(Locale.ROOT);
+                FeaturedWarpEntry known = byWarp.get(key);
+                // le nom affiché de l'île cédée l'emporte, l'échéance la plus tardive aussi
+                String name = entry.ownerUUID.equals(oldOwner) || known == null ? entry.warpName : known.warpName;
+                long expiry = known == null ? entry.expiryTimestamp : Math.max(known.expiryTimestamp, entry.expiryTimestamp);
+                byWarp.put(key, new FeaturedWarpEntry(newOwner, name, expiry));
+            } else {
+                result.add(entry);
+            }
+        }
+        result.addAll(byWarp.values());
+        return result;
     }
 
     /** Mises en avant non échues. */

@@ -24,8 +24,9 @@ import java.util.UUID;
  * Données qui suivent les warps. Un favori vise un chef d'île qui a au moins un warp public (c'est ce que la liste des
  * warps montre) ; un compteur de visites vise un warp qui existe. Quand ce n'est plus vrai, la donnée est retirée :
  * <ul>
- *   <li>tout de suite après une action faite sur ce serveur : warp supprimé ou rendu privé, île dissoute ou cédée, par le
- *       menu du plugin comme par SuperiorSkyblock2. Un warp renommé garde ses visites et sa mise en avant ;</li>
+ *   <li>tout de suite après une action faite sur ce serveur : warp supprimé ou rendu privé, île dissoute, par le menu du
+ *       plugin comme par SuperiorSkyblock2. Un warp renommé garde ses visites et sa mise en avant ; une île cédée garde
+ *       ses favoris, ses visites et sa mise en avant, qui passent au nouveau chef ;</li>
  *   <li>sinon à l'ouverture du menu et par un passage toutes les dix minutes, à deux conditions : la donnée est vue
  *       morte deux fois à au moins deux minutes d'écart, et ce serveur connaît toutes les îles (seul, ou en réseau avec
  *       SHSkyBridge). Une île pas encore chargée, ou tout juste créée sur un autre serveur, n'efface donc rien.</li>
@@ -77,6 +78,18 @@ public final class WarpCleanup implements Listener {
     public void warpDeleted(UUID owner, String warpName) {
         plugin.getWarpVisitManager().remove(owner, warpName);
         ownerMayBeHidden(owner);
+    }
+
+    /**
+     * Fil principal. L'île a changé de chef : ses favoris (chez tous les joueurs), ses visites et sa mise en avant
+     * passent au nouveau chef. Peut être rejouée sans effet : il ne reste alors rien au nom de l'ancien chef.
+     */
+    public void ownerChanged(UUID oldOwner, UUID newOwner) {
+        deadSince.forget(favoriteKey(oldOwner));
+        deadSince.forget(favoriteKey(newOwner));
+        plugin.getFavoritesManager().replaceTarget(oldOwner, newOwner);
+        plugin.getWarpVisitManager().moveOwner(oldOwner, newOwner);
+        plugin.getFeaturedWarpsManager().moveOwner(oldOwner, newOwner);
     }
 
     /** Fil principal. Le warp vient d'être renommé : visites et mise en avant suivent son nouveau nom. */
@@ -176,11 +189,22 @@ public final class WarpCleanup implements Listener {
         }
     }
 
+    /**
+     * Cession de l'île (commande, menu ou staff). SuperiorSkyblock2 peut appeler l'événement deux fois pour une même
+     * cession : l'ancien chef est lu sur l'île (pas dans l'événement) et le déplacement d'une cession déjà faite ne
+     * change plus rien.
+     */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onTransfer(IslandTransferEvent event) {
-        UUID oldOwner = event.getOldOwner() == null ? null : event.getOldOwner().getUniqueId();
-        if (oldOwner != null) {
-            later(() -> ownerMayBeHidden(oldOwner));
+        Island island = event.getIsland();
+        UUID oldOwner = WarpRules.ownerOf(island);
+        UUID newOwner = event.getNewOwner() == null ? null : event.getNewOwner().getUniqueId();
+        if (oldOwner != null && newOwner != null && !oldOwner.equals(newOwner)) {
+            later(() -> {
+                if (newOwner.equals(WarpRules.ownerOf(island))) {
+                    ownerChanged(oldOwner, newOwner);
+                }
+            });
         }
     }
 

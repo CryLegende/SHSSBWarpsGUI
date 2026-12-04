@@ -24,10 +24,10 @@ Utilisé sur : **Opale**.
 
 Seuls les favoris montrés par la liste comptent dans la limite (`favorites.max-count`). Un favori dont le chef n'a plus aucun warp public disparaît des données de tout le monde (fichier, et base en mode réseau) :
 
-- tout de suite quand le dernier warp public est supprimé ou rendu privé, ou quand l'île est dissoute ou cédée, par le menu du plugin comme par les commandes et menus de SuperiorSkyblock2 ;
+- tout de suite quand le dernier warp public est supprimé ou rendu privé, ou quand l'île est dissoute, par le menu du plugin comme par les commandes et menus de SuperiorSkyblock2 ;
 - sinon à l'ouverture du menu et par un passage toutes les dix minutes, seulement s'il est vu mort deux fois à au moins deux minutes d'écart, et seulement quand le serveur connaît toutes les îles (seul, ou en réseau avec SHSkyBridge) : une île pas encore chargée, ou tout juste créée sur un autre serveur, n'efface rien.
 
-Un warp renommé garde ses visites et sa mise en avant ; le compteur d'un warp supprimé disparaît.
+Un warp renommé garde ses visites et sa mise en avant ; le compteur d'un warp supprimé disparaît. Une île cédée à un autre chef (commande, menu ou staff de SuperiorSkyblock2) garde tout : dans les favoris de chaque joueur, l'ancien chef devient le nouveau à la même place (un joueur qui avait les deux en garde un, le nouveau chef ne garde pas sa propre île), et les visites et les mises en avant payées passent au nouveau chef avec leur échéance.
 
 ### Warps privés, téléportation et visites
 
@@ -63,7 +63,7 @@ Avec [SHNetwork](https://github.com/CryLegende/SHNetwork) et `reseau.actif: true
 
 | Donnée | Fichier local | Table commune | Fonctionnement |
 |---|---|---|---|
-| Favoris d'un joueur | `favorites.yml` | `shssbwarps_favorites` (viewer, target) | une ligne ajoutée ou retirée à chaque clic ; relus à l'arrivée du joueur, une fois que le serveur de départ a fini d'écrire (barrière de SHNetwork) ; un chef sans warp public est retiré de toutes les lignes, et de la mémoire des autres serveurs par un message |
+| Favoris d'un joueur | `favorites.yml` | `shssbwarps_favorites` (viewer, target) | une ligne ajoutée ou retirée à chaque clic ; relus à l'arrivée du joueur, une fois que le serveur de départ a fini d'écrire (barrière de SHNetwork) ; un chef sans warp public est retiré de toutes les lignes, une île cédée y passe au nouveau chef, et la mémoire des autres serveurs suit par un message |
 | Visites d'un warp | `warp_visits.yml` | `shssbwarps_visits` (owner, warp, visits) | `visits = visits + 1` à chaque visite : deux serveurs qui comptent en même temps ne perdent rien ; le délai entre deux visites du même joueur reste propre à chaque serveur ; le compteur suit un warp renommé |
 | Warps mis en avant | `featured_warps.yml` | `shssbwarps_featured` (owner, warp, warp_name, expiry) | écrits à la mise en avant, relus par les autres serveurs dès l'annonce du changement ; une mise en avant échue est retirée une seule fois pour tout le réseau (la suppression de la ligne désigne le serveur qui prévient le propriétaire, où qu'il soit) |
 

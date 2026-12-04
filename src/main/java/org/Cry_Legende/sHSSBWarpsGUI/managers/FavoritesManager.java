@@ -27,7 +27,7 @@ import java.util.logging.Level;
  * <p>
  * Seuls les favoris montrés par le menu comptent dans la limite ({@code favorites.max-count}) : un favori dont le chef
  * n'a plus de warp public n'apparaît plus et ne prend plus de place, en attendant d'être retiré des données
- * ({@link WarpCleanup}).
+ * ({@link WarpCleanup}). Quand une île change de chef, ses favoris passent au nouveau chef.
  * <p>
  * Les écouteurs de DivineMC tournent sur plusieurs fils : toute la mémoire est lue et écrite sous le verrou de l'objet.
  * Le fichier est écrit hors du fil principal, une copie à la fois, la plus récente gagnant toujours.
@@ -43,6 +43,9 @@ public class FavoritesManager {
 
         /** Plus aucun joueur ne garde ce chef d'île en favori (base, et mémoire des autres serveurs). */
         void purged(UUID target);
+
+        /** L'île a changé de chef : l'ancien chef devient le nouveau dans les favoris de tous (base, autres serveurs). */
+        void replaced(UUID oldTarget, UUID newTarget);
     }
 
     /** Résultat d'un shift-clic sur une tête du menu. */
@@ -199,6 +202,51 @@ public class FavoritesManager {
         } else if (changed) {
             saveAsync();
         }
+    }
+
+    /**
+     * L'île a changé de chef : dans les favoris de tous les joueurs, l'ancien chef devient le nouveau, à la même place.
+     * Un joueur qui avait déjà le nouveau chef en favori le garde une seule fois, et le nouveau chef ne se retrouve
+     * jamais dans ses propres favoris : le nombre de favoris d'un joueur ne grandit donc jamais.
+     */
+    public void replaceTarget(UUID oldTarget, UUID newTarget) {
+        boolean changed = swapTarget(oldTarget, newTarget);
+        Sink network = sink;
+        if (network != null) {
+            network.replaced(oldTarget, newTarget);
+        } else if (changed) {
+            saveAsync();
+        }
+    }
+
+    /** {@link #replaceTarget} dans la mémoire seulement (annonce d'un autre serveur, qui a déjà écrit en base). */
+    public synchronized boolean swapTarget(UUID oldTarget, UUID newTarget) {
+        boolean changed = false;
+        Iterator<Map.Entry<UUID, List<UUID>>> it = favorites.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<UUID, List<UUID>> entry = it.next();
+            if (swapIn(entry.getKey(), entry.getValue(), oldTarget, newTarget)) {
+                changed = true;
+                if (entry.getValue().isEmpty()) {
+                    it.remove();
+                }
+            }
+        }
+        return changed;
+    }
+
+    /** Remplace l'ancien chef par le nouveau dans la liste d'un joueur ; vrai si la liste a changé. */
+    static boolean swapIn(UUID viewer, List<UUID> favorites, UUID oldTarget, UUID newTarget) {
+        int index = favorites.indexOf(oldTarget);
+        if (index < 0) {
+            return false;
+        }
+        if (viewer.equals(newTarget) || favorites.contains(newTarget)) {
+            favorites.remove(index);
+        } else {
+            favorites.set(index, newTarget);
+        }
+        return true;
     }
 
     /** Retire ce chef d'île de la mémoire seulement (annonce d'un autre serveur, qui a déjà écrit en base). */

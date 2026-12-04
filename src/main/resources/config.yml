@@ -112,7 +112,8 @@ visit-counter:
 
 # Favoris : un shift-clic sur une tête de la liste ajoute ou retire le joueur des favoris. Seuls les favoris montrés
 # comptent dans la limite ; un favori dont le chef d'île n'a plus aucun warp public (warps supprimés ou rendus privés,
-# île dissoute ou cédée) disparaît des favoris de tout le monde.
+# île dissoute) disparaît des favoris de tout le monde. Une île cédée garde ses favoris, ses visites et sa mise en avant :
+# ils passent au nouveau chef.
 favorites:
   # nombre maximal de favoris d'un joueur, au plus le nombre de cases de slots
   max-count: 5

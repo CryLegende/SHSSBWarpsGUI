@@ -42,6 +42,9 @@ public class WarpVisitManager {
 
         /** Le compteur suit le warp renommé. */
         void renamed(UUID owner, String oldKey, String newKey);
+
+        /** L'île a changé de chef : ses compteurs passent au nouveau chef. */
+        void ownerChanged(UUID oldOwner, UUID newOwner);
     }
 
     /** Un compteur : chef d'île et nom du warp en minuscules. */
@@ -219,6 +222,26 @@ public class WarpVisitManager {
         if (network != null) {
             network.renamed(owner, oldKey, newKey);
         } else if (changed) {
+            dirty.set(true);
+        }
+    }
+
+    /**
+     * L'île a changé de chef : ses compteurs passent au nouveau chef. Pour un même nom de warp, le compteur de l'île
+     * remplace celui que le nouveau chef aurait gardé d'une ancienne île.
+     */
+    public void moveOwner(UUID oldOwner, UUID newOwner) {
+        if (oldOwner.equals(newOwner)) {
+            return;
+        }
+        Map<String, Integer> moved = visitCounts.remove(oldOwner);
+        if (moved != null && !moved.isEmpty()) {
+            visitCounts.computeIfAbsent(newOwner, k -> new ConcurrentHashMap<>()).putAll(moved);
+        }
+        Sink network = sink;
+        if (network != null) {
+            network.ownerChanged(oldOwner, newOwner);
+        } else if (moved != null) {
             dirty.set(true);
         }
     }

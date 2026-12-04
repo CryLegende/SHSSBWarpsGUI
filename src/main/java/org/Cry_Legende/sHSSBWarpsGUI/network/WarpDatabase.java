@@ -129,6 +129,39 @@ public final class WarpDatabase {
         }
     }
 
+    /**
+     * L'île a changé de chef : l'ancien chef devient le nouveau dans les favoris de tous. Un joueur qui avait déjà le
+     * nouveau chef le garde une fois, le nouveau chef ne garde pas sa propre île. Transaction rejouable sans effet.
+     */
+    public void replaceFavoriteTarget(UUID oldTarget, UUID newTarget) throws SQLException {
+        try (Connection c = pool.getConnection()) {
+            c.setAutoCommit(false);
+            try {
+                try (PreparedStatement ps = c.prepareStatement("DELETE FROM shssbwarps_favorites WHERE target = ? AND viewer = ?")) {
+                    ps.setString(1, oldTarget.toString());
+                    ps.setString(2, newTarget.toString());
+                    ps.executeUpdate();
+                }
+                // une ligne qui existe déjà pour le nouveau chef n'est pas touchée (IGNORE), l'ancienne part ensuite
+                try (PreparedStatement ps = c.prepareStatement("UPDATE IGNORE shssbwarps_favorites SET target = ? WHERE target = ?")) {
+                    ps.setString(1, newTarget.toString());
+                    ps.setString(2, oldTarget.toString());
+                    ps.executeUpdate();
+                }
+                try (PreparedStatement ps = c.prepareStatement("DELETE FROM shssbwarps_favorites WHERE target = ?")) {
+                    ps.setString(1, oldTarget.toString());
+                    ps.executeUpdate();
+                }
+                c.commit();
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
     /** Chefs d'île gardés en favori par au moins un joueur. */
     public List<UUID> loadFavoriteTargets() throws SQLException {
         List<UUID> targets = new ArrayList<>();
@@ -209,6 +242,50 @@ public final class WarpDatabase {
                 try (PreparedStatement ps = c.prepareStatement("DELETE FROM shssbwarps_visits WHERE owner = ? AND warp = ?")) {
                     ps.setString(1, owner.toString());
                     ps.setString(2, oldKey);
+                    ps.executeUpdate();
+                }
+                c.commit();
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
+    /**
+     * L'île a changé de chef : ses compteurs passent au nouveau chef (ils remplacent, pour un même warp, ceux d'une
+     * ancienne île du nouveau chef). Transaction rejouable sans effet.
+     */
+    public void moveVisits(UUID oldOwner, UUID newOwner) throws SQLException {
+        try (Connection c = pool.getConnection()) {
+            c.setAutoCommit(false);
+            try {
+                Map<String, Integer> moved = new HashMap<>();
+                try (PreparedStatement ps = c.prepareStatement("SELECT warp, visits FROM shssbwarps_visits WHERE owner = ? FOR UPDATE")) {
+                    ps.setString(1, oldOwner.toString());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            moved.put(rs.getString(1), rs.getInt(2));
+                        }
+                    }
+                }
+                if (moved.isEmpty()) {
+                    c.rollback();
+                    return;
+                }
+                try (PreparedStatement ps = c.prepareStatement("INSERT INTO shssbwarps_visits (owner, warp, visits) VALUES (?, ?, ?) "
+                    + "ON DUPLICATE KEY UPDATE visits = VALUES(visits)")) {
+                    for (Map.Entry<String, Integer> warp : moved.entrySet()) {
+                        ps.setString(1, newOwner.toString());
+                        ps.setString(2, warp.getKey());
+                        ps.setInt(3, warp.getValue());
+                        ps.executeUpdate();
+                    }
+                }
+                try (PreparedStatement ps = c.prepareStatement("DELETE FROM shssbwarps_visits WHERE owner = ?")) {
+                    ps.setString(1, oldOwner.toString());
                     ps.executeUpdate();
                 }
                 c.commit();
@@ -318,6 +395,51 @@ public final class WarpDatabase {
                         ps.setString(2, oldKey);
                         ps.executeUpdate();
                     }
+                }
+                c.commit();
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
+    /**
+     * L'île a changé de chef : ses mises en avant passent au nouveau chef avec leur échéance (la plus tardive pour un
+     * même warp). Transaction rejouable sans effet.
+     */
+    public void moveFeatured(UUID oldOwner, UUID newOwner) throws SQLException {
+        try (Connection c = pool.getConnection()) {
+            c.setAutoCommit(false);
+            try {
+                List<FeaturedRow> moved = new ArrayList<>();
+                try (PreparedStatement ps = c.prepareStatement("SELECT warp_name, expiry FROM shssbwarps_featured WHERE owner = ? FOR UPDATE")) {
+                    ps.setString(1, oldOwner.toString());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            moved.add(new FeaturedRow(newOwner, rs.getString(1), rs.getLong(2)));
+                        }
+                    }
+                }
+                if (moved.isEmpty()) {
+                    c.rollback();
+                    return;
+                }
+                try (PreparedStatement ps = c.prepareStatement("INSERT INTO shssbwarps_featured (owner, warp, warp_name, expiry) VALUES (?, ?, ?, ?) "
+                    + "ON DUPLICATE KEY UPDATE warp_name = VALUES(warp_name), expiry = GREATEST(expiry, VALUES(expiry))")) {
+                    for (FeaturedRow row : moved) {
+                        ps.setString(1, newOwner.toString());
+                        ps.setString(2, key(row.warpName()));
+                        ps.setString(3, row.warpName());
+                        ps.setLong(4, row.expiry());
+                        ps.executeUpdate();
+                    }
+                }
+                try (PreparedStatement ps = c.prepareStatement("DELETE FROM shssbwarps_featured WHERE owner = ?")) {
+                    ps.setString(1, oldOwner.toString());
+                    ps.executeUpdate();
                 }
                 c.commit();
             } catch (SQLException e) {

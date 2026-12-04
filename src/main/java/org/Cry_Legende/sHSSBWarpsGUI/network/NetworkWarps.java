@@ -50,7 +50,8 @@ import java.util.logging.Level;
  * <ul>
  *   <li>favoris : écrits un par un à chaque changement, relus à l'arrivée du joueur une fois que le serveur de départ
  *       a fini ses écritures (barrière de SHNetwork). Un chef d'île qui n'a plus de warp public est retiré des favoris
- *       de tous les joueurs en base, et de la mémoire des autres serveurs par un message ;</li>
+ *       de tous les joueurs en base, et de la mémoire des autres serveurs par un message ; une île cédée passe au
+ *       nouveau chef de la même façon (favoris, visites et mises en avant) ;</li>
  *   <li>visites : incrément atomique en base ({@code visits = visits + 1}), total relu pour tous les serveurs ; le
  *       compteur d'un warp supprimé disparaît, celui d'un warp renommé suit son nouveau nom ;</li>
  *   <li>mises en avant : écrites en base, une mise en avant échue est retirée par un seul serveur, qui prévient le
@@ -166,6 +167,17 @@ public final class NetworkWarps implements Listener {
                     link.publish(CHANNEL_FAVORITES, message);
                 });
             }
+
+            @Override
+            public void replaced(UUID oldTarget, UUID newTarget) {
+                submit(() -> {
+                    write(() -> db.replaceFavoriteTarget(oldTarget, newTarget), "Favoris vers " + oldTarget);
+                    JsonObject message = new JsonObject();
+                    message.addProperty("target", oldTarget.toString());
+                    message.addProperty("replacement", newTarget.toString());
+                    link.publish(CHANNEL_FAVORITES, message);
+                });
+            }
         });
         visits.setSink(new WarpVisitManager.Sink() {
             @Override
@@ -181,6 +193,11 @@ public final class NetworkWarps implements Listener {
             @Override
             public void renamed(UUID owner, String oldKey, String newKey) {
                 submit(() -> write(() -> db.renameVisits(owner, oldKey, newKey), "Visites du warp " + newKey));
+            }
+
+            @Override
+            public void ownerChanged(UUID oldOwner, UUID newOwner) {
+                submit(() -> write(() -> db.moveVisits(oldOwner, newOwner), "Visites de l'île de " + newOwner));
             }
         });
         featured.setSink(new FeaturedWarpsManager.Sink() {
@@ -204,6 +221,14 @@ public final class NetworkWarps implements Listener {
             public void renamed(UUID ownerUUID, String oldName, String newName) {
                 submit(() -> {
                     write(() -> db.renameFeatured(ownerUUID, oldName, newName), "Mise en avant de " + newName);
+                    changedFeatured();
+                });
+            }
+
+            @Override
+            public void ownerChanged(UUID oldOwner, UUID newOwner) {
+                submit(() -> {
+                    write(() -> db.moveFeatured(oldOwner, newOwner), "Mises en avant de l'île de " + newOwner);
                     changedFeatured();
                 });
             }
@@ -319,15 +344,21 @@ public final class NetworkWarps implements Listener {
         });
     }
 
-    /** Un autre serveur a retiré ce chef d'île des favoris en base : la mémoire d'ici suit. */
+    /** Un autre serveur a retiré ce chef d'île des favoris en base, ou l'a remplacé par le nouveau chef : la mémoire d'ici suit. */
     private void onFavoritesPurged(JsonObject message) {
         UUID target;
+        UUID replacement;
         try {
             target = UUID.fromString(message.get("target").getAsString());
+            replacement = message.has("replacement") ? UUID.fromString(message.get("replacement").getAsString()) : null;
         } catch (RuntimeException e) {
             return;
         }
-        runMain(() -> plugin.getFavoritesManager().dropTarget(target));
+        if (replacement == null) {
+            runMain(() -> plugin.getFavoritesManager().dropTarget(target));
+        } else {
+            runMain(() -> plugin.getFavoritesManager().swapTarget(target, replacement));
+        }
     }
 
     /** Chefs d'île gardés en favori par au moins un joueur, lus en base puis rendus sur le fil principal. */
