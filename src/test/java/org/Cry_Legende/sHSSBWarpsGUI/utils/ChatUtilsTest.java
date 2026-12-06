@@ -83,15 +83,47 @@ class ChatUtilsTest {
     }
 
     @Test
-    void textIsNotItalicUnlessAskedTo() {
-        // le client met en italique un nom ou une description d'objet qui n'en dit rien
-        assertEquals(TextDecoration.State.FALSE, ChatUtils.component("Texte simple").decoration(TextDecoration.ITALIC));
-        assertEquals(TextDecoration.State.FALSE, ChatUtils.component("&6Texte doré").decoration(TextDecoration.ITALIC));
-        assertEquals(TextDecoration.State.FALSE, ChatUtils.component("").decoration(TextDecoration.ITALIC));
-        // « &o » le demande à l'endroit voulu seulement
-        Component partial = ChatUtils.component("droit &o penché");
-        assertEquals(TextDecoration.State.FALSE, partial.decoration(TextDecoration.ITALIC));
-        assertEquals(TextDecoration.State.TRUE, partial.children().get(0).decoration(TextDecoration.ITALIC));
+    void italicFollowsBukkitLegacyTexts() {
+        // Bukkit (setDisplayName / setLore en texte) : droit à partir du premier code de couleur ou « &r », italique du
+        // client (NOT_SET) avant lui ; « &o » remet l'italique là où il est écrit
+        assertEquals(List.of("Texte doré=false"), italics(ChatUtils.component("&6Texte doré")));
+        assertEquals(List.of("Rouge=false", "Bleu=false"), italics(ChatUtils.component("&cRouge&9Bleu")));
+        assertEquals(List.of("Remis=false"), italics(ChatUtils.component("&rRemis")));
+        assertEquals(List.of("Hex=false"), italics(ChatUtils.component("&x&f&f&0&0&0&0Hex")));
+        assertEquals(List.of("Texte simple=not_set"), italics(ChatUtils.component("Texte simple")));
+        assertEquals(List.of("Gras=not_set"), italics(ChatUtils.component("&lGras")));
+        assertEquals(List.of("Gras =not_set", "doré=false"), italics(ChatUtils.component("&lGras &6doré")));
+        assertEquals(List.of("droit =not_set", " penché=true"), italics(ChatUtils.component("droit &o penché")));
+        assertEquals(List.of("Couleur=false", "penché=true"), italics(ChatUtils.component("&7Couleur&openché")));
+        assertEquals(List.of("& co=not_set"), italics(ChatUtils.component("& co")));
+    }
+
+    @Test
+    void emptyNameGivesNoName() {
+        // setDisplayName("") ne posait aucun nom : le nom du jeu restait affiché
+        assertNull(ChatUtils.name(""));
+        assertNull(ChatUtils.name(null));
+        // « &r » (cadres des menus) reste un nom posé, vide à l'écran
+        assertEquals("", net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(ChatUtils.name("&r")));
+        assertEquals(" ", net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(ChatUtils.name(" ")));
+    }
+
+    /** Textes visibles du composant avec leur italique effectif (hérité des parents), dans l'ordre d'affichage. */
+    private static List<String> italics(Component component) {
+        List<String> out = new java.util.ArrayList<>();
+        collect(component, TextDecoration.State.NOT_SET, out);
+        return out;
+    }
+
+    private static void collect(Component component, TextDecoration.State inherited, List<String> out) {
+        TextDecoration.State own = component.decoration(TextDecoration.ITALIC);
+        TextDecoration.State state = own == TextDecoration.State.NOT_SET ? inherited : own;
+        if (component instanceof TextComponent text && !text.content().isEmpty()) {
+            out.add(text.content() + "=" + state.name().toLowerCase(java.util.Locale.ROOT));
+        }
+        for (Component child : component.children()) {
+            collect(child, state, out);
+        }
     }
 
     private static TextComponent firstText(Component component) {

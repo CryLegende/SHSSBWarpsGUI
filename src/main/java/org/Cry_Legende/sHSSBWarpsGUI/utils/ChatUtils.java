@@ -52,12 +52,35 @@ public class ChatUtils {
     }
 
     /**
-     * Texte aux codes « &amp; » (ou « § ») en composant : nom d'objet, description, titre de menu. Sans « &amp;o », le texte
-     * n'est pas en italique : le client met en italique un nom ou une description d'objet qui n'en dit rien, alors que
-     * les menus ont toujours affiché leurs textes droits.
+     * Texte aux codes « &amp; » (ou « § ») en composant : nom d'objet, description, titre de menu. Rendu identique aux
+     * anciens textes de Bukkit : à partir du premier code de couleur (ou « &amp;r »), le texte est droit sauf « &amp;o » ;
+     * avant lui (texte sans couleur, ou qui commence par un style comme « &amp;l »), le client garde son italique par défaut
+     * des noms et descriptions d'objets.
      */
     public static Component component(String text) {
-        return LEGACY.deserialize(color(text == null ? "" : text)).decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
+        String colored = color(text == null ? "" : text);
+        int start = firstColor(colored);
+        if (start < 0) {
+            return LEGACY.deserialize(colored);
+        }
+        Component upright = LEGACY.deserialize(colored.substring(start)).decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
+        return start == 0 ? upright : Component.text().append(LEGACY.deserialize(colored.substring(0, start)), upright).build();
+    }
+
+    /** Nom d'objet : un texte vide n'en donne aucun (le nom du jeu reste affiché), comme avant. */
+    public static Component name(String text) {
+        return text == null || text.isEmpty() ? null : component(text);
+    }
+
+    /** Position du premier code de couleur, « §r » ou « §x » (hexadécimal), ou -1. */
+    private static int firstColor(String text) {
+        for (int i = text.indexOf(SECTION); i >= 0 && i < text.length() - 1; i = text.indexOf(SECTION, i + 1)) {
+            char code = Character.toLowerCase(text.charAt(i + 1));
+            if ((code >= '0' && code <= '9') || (code >= 'a' && code <= 'f') || code == 'r' || code == 'x') {
+                return i;
+            }
+        }
+        return -1;
     }
 
     public static List<Component> components(List<String> texts) {

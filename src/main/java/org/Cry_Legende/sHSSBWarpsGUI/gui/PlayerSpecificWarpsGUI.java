@@ -183,7 +183,7 @@ public class PlayerSpecificWarpsGUI extends BaseGUI {
 
             ItemMeta meta = displayItem.getItemMeta();
             if (meta != null) {
-                meta.displayName(ChatUtils.component(displayName));
+                meta.displayName(ChatUtils.name(displayName));
                 meta.lore(ChatUtils.components(displayLore));
                 if (itemConfigToUse.glow) {
                     meta.addEnchant(org.bukkit.enchantments.Enchantment.UNBREAKING, 1, true);

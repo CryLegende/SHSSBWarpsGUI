@@ -35,7 +35,7 @@ public class ItemStackBuilder {
 
     public ItemStackBuilder setName(String name) {
         if (itemMeta != null && name != null) {
-            itemMeta.displayName(ChatUtils.component(name));
+            itemMeta.displayName(ChatUtils.name(name));
         }
         return this;
     }
