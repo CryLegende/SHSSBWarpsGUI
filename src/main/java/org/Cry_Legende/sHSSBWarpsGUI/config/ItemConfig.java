@@ -27,18 +27,4 @@ public class ItemConfig {
         this.nbt = nbt;
         this.clickSound = clickSound;
     }
-
-    public ItemConfig generateDisplayInstance(String dynamicName, List<String> dynamicLore) {
-        return new ItemConfig(
-            this.materialString,
-            dynamicName,
-            dynamicLore,
-            this.action,
-            this.command,
-            this.customModelData,
-            this.glow,
-            this.nbt,
-            this.clickSound
-        );
-    }
 }

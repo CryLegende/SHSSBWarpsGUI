@@ -512,11 +512,8 @@ public class GuiListener implements Listener {
             return;
         }
 
-        ItemConfig confirmButtonDisplayConfig = buttonConfigSrc.generateDisplayInstance(
-            currentWarpListOrManageGui.parsePlaceholders(buttonConfigSrc.nameTemplate, player, placeholders),
-            currentWarpListOrManageGui.parseLorePlaceholders(buttonConfigSrc.loreTemplate, player, placeholders)
-        );
-        ItemStack confirmButton = currentWarpListOrManageGui.buildItemFromConfig(confirmButtonDisplayConfig, player, null,
+        // modèle complété une seule fois : le nom du warp ne passe jamais par PlaceholderAPI (voir parsePlaceholders)
+        ItemStack confirmButton = currentWarpListOrManageGui.buildItemFromConfig(buttonConfigSrc, player, placeholders,
             Map.of(BaseGUI.WARP_OWNER_KEY, ownerUUIDString, BaseGUI.WARP_NAME_KEY, warpName), null);
 
         ItemStack cancelButton = new ItemStackBuilder(cfgMgr.material(cfgMgr.confirmGuiFeatureCancelMaterial, Material.BARRIER))
