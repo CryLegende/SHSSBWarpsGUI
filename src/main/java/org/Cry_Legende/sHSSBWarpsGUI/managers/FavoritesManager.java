@@ -1,14 +1,11 @@
 package org.Cry_Legende.sHSSBWarpsGUI.managers;
 
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
+import org.Cry_Legende.sHSSBWarpsGUI.utils.AtomicFiles;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -292,7 +289,7 @@ public class FavoritesManager {
         return new Snapshot(++version, copy);
     }
 
-    /** Fichier temporaire puis remplacement : un arrêt brutal ne laisse jamais un fichier à moitié écrit. */
+    /** Écriture atomique (voir {@link AtomicFiles}) : un arrêt brutal ne laisse jamais un fichier à moitié écrit. */
     private void write(Snapshot snapshot) {
         synchronized (fileLock) {
             if (snapshot.version() <= written) {
@@ -305,17 +302,7 @@ public class FavoritesManager {
                 yaml.set(viewer.toString(), raw);
             });
             try {
-                File parent = file.getParentFile();
-                if (parent != null) {
-                    parent.mkdirs();
-                }
-                File tmp = new File(parent, file.getName() + ".tmp");
-                Files.writeString(tmp.toPath(), yaml.saveToString(), StandardCharsets.UTF_8);
-                try {
-                    Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                } catch (AtomicMoveNotSupportedException e) {
-                    Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                }
+                AtomicFiles.write(file, yaml.saveToString());
                 written = snapshot.version();
             } catch (IOException e) {
                 plugin.getLogger().log(Level.SEVERE, "Impossible d'écrire favorites.yml : " + e.getMessage());

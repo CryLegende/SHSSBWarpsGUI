@@ -1,23 +1,76 @@
 package org.Cry_Legende.sHSSBWarpsGUI.utils;
 
 import me.clip.placeholderapi.PlaceholderAPI;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.regex.Pattern;
 
 public class ChatUtils {
 
+    private static final char SECTION = '§';
+    /** Caractères qui suivent un « & » ou un « § » pour former un code de couleur ou de style (hexadécimal « &x » compris). */
+    private static final String CODES = "0123456789AaBbCcDdEeFfKkLlMmNnOoRrXx";
+    private static final Pattern STRIP = Pattern.compile("(?i)" + SECTION + "[0-9A-FK-ORX]");
+    // « §x§r§r§g§g§b§b » (hexadécimal écrit « &x&r&r&g&g&b&b ») est lu comme une couleur
+    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder()
+        .character(SECTION).hexColors().useUnusualXRepeatedCharacterHexFormat().build();
+
+    /** Remplace les codes « &amp;x » par des codes « §x » (les « &amp; » qui ne précèdent pas un code restent tels quels). */
     public static String color(String message) {
-        return ChatColor.translateAlternateColorCodes('&', message);
+        if (message == null || message.indexOf('&') < 0) {
+            return message;
+        }
+        char[] chars = message.toCharArray();
+        for (int i = 0; i < chars.length - 1; i++) {
+            if (chars[i] == '&' && CODES.indexOf(chars[i + 1]) > -1) {
+                chars[i] = SECTION;
+                chars[i + 1] = Character.toLowerCase(chars[i + 1]);
+            }
+        }
+        return new String(chars);
     }
 
     public static List<String> color(List<String> messages) {
-        return messages.stream().map(ChatUtils::color).collect(Collectors.toList());
+        List<String> colored = new ArrayList<>(messages.size());
+        for (String message : messages) {
+            colored.add(color(message));
+        }
+        return colored;
+    }
+
+    /** Texte sans ses codes de couleur ni de style (« § »). */
+    public static String strip(String text) {
+        return text == null ? null : STRIP.matcher(text).replaceAll("");
+    }
+
+    /**
+     * Texte aux codes « &amp; » (ou « § ») en composant : nom d'objet, description, titre de menu. Sans « &amp;o », le texte
+     * n'est pas en italique : le client met en italique un nom ou une description d'objet qui n'en dit rien, alors que
+     * les menus ont toujours affiché leurs textes droits.
+     */
+    public static Component component(String text) {
+        return LEGACY.deserialize(color(text == null ? "" : text)).decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
+    }
+
+    public static List<Component> components(List<String> texts) {
+        List<Component> components = new ArrayList<>(texts.size());
+        for (String text : texts) {
+            components.add(component(text));
+        }
+        return components;
+    }
+
+    /** Composant d'un objet relu en texte à codes « § » (description d'une icône de warp à modifier ou à recopier). */
+    public static String legacy(Component component) {
+        return LEGACY.serialize(component);
     }
 
     public static String setPlaceholders(OfflinePlayer player, String text) {
@@ -30,7 +83,11 @@ public class ChatUtils {
 
     public static List<String> setPlaceholders(OfflinePlayer player, List<String> texts) {
         if (texts == null) return null;
-        return texts.stream().map(line -> setPlaceholders(player, line)).collect(Collectors.toList());
+        List<String> result = new ArrayList<>(texts.size());
+        for (String line : texts) {
+            result.add(setPlaceholders(player, line));
+        }
+        return result;
     }
 
     /**

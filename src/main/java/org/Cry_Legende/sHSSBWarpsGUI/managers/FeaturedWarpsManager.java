@@ -1,12 +1,11 @@
 package org.Cry_Legende.sHSSBWarpsGUI.managers;
 
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
+import org.Cry_Legende.sHSSBWarpsGUI.utils.AtomicFiles;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.ChatUtils;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.PlayerNames;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.OfflinePlayer;
-import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
@@ -15,6 +14,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 import java.util.stream.Collectors;
 
 public class FeaturedWarpsManager {
@@ -41,10 +41,13 @@ public class FeaturedWarpsManager {
 
     private final SHSSBWarpsGUI plugin;
     private final File featuredWarpsFile;
-    private FileConfiguration featuredWarpsConfig;
     private final Set<FeaturedWarpEntry> featuredWarps = ConcurrentHashMap.newKeySet();
     private BukkitTask expiryCheckTask;
     private volatile Sink sink;
+    // écriture du fichier : une copie à la fois, la plus récente gagne toujours
+    private final Object fileLock = new Object();
+    private long version;
+    private long written;
 
     public static class FeaturedWarpEntry {
         public final UUID ownerUUID;
@@ -73,7 +76,7 @@ public class FeaturedWarpsManager {
 
         @Override
         public int hashCode() {
-            return Objects.hash(ownerUUID, warpName.toLowerCase());
+            return Objects.hash(ownerUUID, warpName.toLowerCase(Locale.ROOT));
         }
 
         public String toSaveString() {
@@ -131,41 +134,65 @@ public class FeaturedWarpsManager {
             network.reload();
             return;
         }
-        if (!featuredWarpsFile.exists()) {
-            try {
-                featuredWarpsFile.getParentFile().mkdirs();
-                featuredWarpsFile.createNewFile();
-            } catch (IOException e) {
-                plugin.getLogger().severe("Impossible de créer le fichier des warps mis en avant: " + e.getMessage());
-                return;
-            }
-        }
-        featuredWarpsConfig = YamlConfiguration.loadConfiguration(featuredWarpsFile);
         featuredWarps.clear();
-        featuredWarpsConfig.getStringList("featured-list").stream()
+        if (!featuredWarpsFile.isFile()) {
+            return;
+        }
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(featuredWarpsFile);
+        yaml.getStringList("featured-list").stream()
             .map(FeaturedWarpEntry::fromSaveString)
             .filter(Objects::nonNull)
             .filter(entry -> !entry.isExpired())
             .forEach(featuredWarps::add);
     }
 
+    /** Écrit le fichier tout de suite (arrêt du plugin). Rien en mode réseau. */
     public void saveFeaturedWarps() {
         if (sink != null) {
             return;
         }
-        if (featuredWarpsConfig == null) {
-            plugin.getLogger().warning("featuredWarpsConfig est null. Impossible de sauvegarder les warps mis en avant.");
-            return; // Eviter NPE si le fichier n'a pas pu être chargé/créé
+        write(snapshot());
+    }
+
+    /** Écrit le fichier hors du fil principal : une mise en avant est payée, elle ne doit jamais se perdre. */
+    private void saveAsync() {
+        if (sink != null) {
+            return;
         }
-        // échues comprises : le chargement et la tâche d'expiration les retirent
-        List<String> toSave = featuredWarps.stream()
-            .map(FeaturedWarpEntry::toSaveString)
-            .collect(Collectors.toList());
-        featuredWarpsConfig.set("featured-list", toSave);
+        Snapshot snapshot = snapshot();
         try {
-            featuredWarpsConfig.save(featuredWarpsFile);
-        } catch (IOException e) {
-            plugin.getLogger().severe("Impossible de sauvegarder les warps mis en avant: " + e.getMessage());
+            plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> write(snapshot));
+        } catch (RuntimeException disabled) {
+            // plugin en cours d'arrêt : l'écriture finale de onDisable s'en charge
+        }
+    }
+
+    private record Snapshot(long version, List<String> lines) {
+    }
+
+    // échues comprises : le chargement et la tâche d'expiration les retirent
+    private synchronized Snapshot snapshot() {
+        List<String> lines = new ArrayList<>(featuredWarps.size());
+        for (FeaturedWarpEntry entry : featuredWarps) {
+            lines.add(entry.toSaveString());
+        }
+        return new Snapshot(++version, lines);
+    }
+
+    /** Fichier temporaire puis remplacement : un arrêt brutal ne laisse jamais un fichier à moitié écrit. */
+    private void write(Snapshot snapshot) {
+        synchronized (fileLock) {
+            if (snapshot.version() <= written) {
+                return;
+            }
+            YamlConfiguration yaml = new YamlConfiguration();
+            yaml.set("featured-list", snapshot.lines());
+            try {
+                AtomicFiles.write(featuredWarpsFile, yaml.saveToString());
+                written = snapshot.version();
+            } catch (IOException e) {
+                plugin.getLogger().log(Level.SEVERE, "Impossible de sauvegarder les warps mis en avant: " + e.getMessage());
+            }
         }
     }
 
@@ -207,7 +234,7 @@ public class FeaturedWarpsManager {
         }
         Sink network = sink;
         if (network == null) {
-            saveFeaturedWarps();
+            saveAsync();
         } else {
             network.saved(ownerUUID, existingEntry != null ? existingEntry.warpName : warpName, expiryTimestamp);
         }
@@ -219,7 +246,7 @@ public class FeaturedWarpsManager {
             plugin.getLogger().info("Mise en avant retirée : warp " + warpName + " de " + ownerUUID + ".");
             Sink network = sink;
             if (network == null) {
-                saveFeaturedWarps();
+                saveAsync();
             } else {
                 network.removed(ownerUUID, warpName);
             }
@@ -241,7 +268,7 @@ public class FeaturedWarpsManager {
         if (network != null) {
             network.renamed(ownerUUID, oldName, newName);
         } else if (entry != null) {
-            saveFeaturedWarps();
+            saveAsync();
         }
     }
 
@@ -267,7 +294,7 @@ public class FeaturedWarpsManager {
         if (network != null) {
             network.ownerChanged(oldOwner, newOwner);
         } else if (hadOld) {
-            saveFeaturedWarps();
+            saveAsync();
         }
     }
 
@@ -330,7 +357,7 @@ public class FeaturedWarpsManager {
         }
 
         if (log) {
-            plugin.getLogger().info(ChatColor.stripColor(ChatUtils.color(message)));
+            plugin.getLogger().info(ChatUtils.strip(ChatUtils.color(message)));
         }
         if (owner.isOnline() && owner.getPlayer() != null) {
             ChatUtils.sendMessage(owner.getPlayer(), message);
@@ -340,11 +367,10 @@ public class FeaturedWarpsManager {
     private class ExpiryCheckTask extends BukkitRunnable {
         @Override
         public void run() {
-            Set<FeaturedWarpEntry> toRemove = new HashSet<>();
             boolean changed = false;
-            for (FeaturedWarpEntry entry : new HashSet<>(featuredWarps)) {
-                if (entry.isExpired()) {
-                    toRemove.add(entry);
+            for (FeaturedWarpEntry entry : List.copyOf(featuredWarps)) {
+                // une mise en avant renouvelée entre-temps (même entrée, échéance prolongée) n'est pas retirée
+                if (entry.isExpired() && featuredWarps.removeIf(e -> e == entry && e.isExpired())) {
                     changed = true;
                     Sink network = sink;
                     if (network == null) {
@@ -355,8 +381,7 @@ public class FeaturedWarpsManager {
                 }
             }
             if (changed) {
-                featuredWarps.removeAll(toRemove);
-                saveFeaturedWarps();
+                saveAsync();
             }
         }
     }

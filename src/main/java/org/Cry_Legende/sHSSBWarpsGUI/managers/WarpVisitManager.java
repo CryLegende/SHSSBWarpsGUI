@@ -4,6 +4,7 @@ import com.bgsoftware.superiorskyblock.api.island.Island;
 import com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp;
 import com.bgsoftware.superiorskyblock.api.wrappers.SuperiorPlayer;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
+import org.Cry_Legende.sHSSBWarpsGUI.utils.AtomicFiles;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.WarpRules;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -12,10 +13,6 @@ import org.bukkit.entity.Player;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -55,7 +52,7 @@ public class WarpVisitManager {
     private final File visitsFile;
 
     private final Map<UUID, Map<String, Integer>> visitCounts = new ConcurrentHashMap<>();
-    private final Map<UUID, Map<String, Long>> visitCooldowns = new ConcurrentHashMap<>();
+    private final VisitCooldowns cooldowns = new VisitCooldowns();
 
     private final AtomicBoolean dirty = new AtomicBoolean(false);
     private volatile Sink sink;
@@ -102,8 +99,8 @@ public class WarpVisitManager {
     }
 
     /**
-     * Écrit les compteurs sur le disque (copie des compteurs en mémoire, fichier temporaire puis remplacement : un arrêt
-     * brutal ne tronque pas le fichier). Peut être appelée hors du fil principal.
+     * Écrit les compteurs sur le disque (copie des compteurs en mémoire, écriture atomique : un arrêt brutal ne tronque pas
+     * le fichier). Peut être appelée hors du fil principal.
      */
     public synchronized void saveVisits() {
         if (sink != null) {
@@ -121,13 +118,7 @@ public class WarpVisitManager {
         });
 
         try {
-            File tmp = new File(visitsFile.getParentFile(), visitsFile.getName() + ".tmp");
-            Files.writeString(tmp.toPath(), config.saveToString(), StandardCharsets.UTF_8);
-            try {
-                Files.move(tmp.toPath(), visitsFile.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(tmp.toPath(), visitsFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            }
+            AtomicFiles.write(visitsFile, config.saveToString());
         } catch (IOException e) {
             dirty.set(true);
             plugin.getLogger().severe("Impossible de sauvegarder le fichier warp_visits.yml : " + e.getMessage());
@@ -140,13 +131,7 @@ public class WarpVisitManager {
      */
     private void startMaintenanceTask() {
         plugin.getServer().getScheduler().runTaskTimerAsynchronously(plugin, () -> {
-            long now = System.currentTimeMillis();
-            visitCooldowns.forEach((visitor, warps) -> {
-                warps.values().removeIf(expiry -> now >= expiry);
-                if (warps.isEmpty()) {
-                    visitCooldowns.remove(visitor, warps);
-                }
-            });
+            cooldowns.prune(System.currentTimeMillis());
             if (dirty.get()) {
                 saveVisits();
             }
@@ -184,15 +169,16 @@ public class WarpVisitManager {
     /** Le warp n'existe plus : son compteur est retiré. */
     public void remove(UUID owner, String warpName) {
         String warpKey = key(warpName);
-        Map<String, Integer> warps = visitCounts.get(owner);
-        boolean had = warps != null && warps.remove(warpKey) != null;
-        if (warps != null && warps.isEmpty()) {
-            visitCounts.remove(owner, warps);
-        }
+        boolean[] had = new boolean[1];
+        // sous le verrou de l'entrée : un compteur ajouté au même moment ne tombe pas dans une table qui vient d'être retirée
+        visitCounts.computeIfPresent(owner, (id, warps) -> {
+            had[0] = warps.remove(warpKey) != null;
+            return warps.isEmpty() ? null : warps;
+        });
         Sink network = sink;
         if (network != null) {
             network.removed(owner, warpKey);
-        } else if (had) {
+        } else if (had[0]) {
             dirty.set(true);
         }
     }
@@ -268,15 +254,16 @@ public class WarpVisitManager {
         String warpKey = key(warp.getName());
         String uniqueWarpId = ownerUuid + ":" + warpKey;
 
-        long now = System.currentTimeMillis();
-        Map<String, Long> cooldowns = visitCooldowns.computeIfAbsent(visitorUuid, k -> new ConcurrentHashMap<>());
-        Long expiry = cooldowns.get(uniqueWarpId);
-        if (expiry != null && now < expiry) {
+        if (!cooldowns.tryStart(visitorUuid, uniqueWarpId, System.currentTimeMillis(),
+                plugin.getConfigManager().visitCounterCooldownSeconds * 1000L)) {
             return;
         }
-        cooldowns.put(uniqueWarpId, now + plugin.getConfigManager().visitCounterCooldownSeconds * 1000L);
 
-        visitCounts.computeIfAbsent(ownerUuid, k -> new ConcurrentHashMap<>()).merge(warpKey, 1, Integer::sum);
+        visitCounts.compute(ownerUuid, (id, warps) -> {
+            Map<String, Integer> table = warps == null ? new ConcurrentHashMap<>() : warps;
+            table.merge(warpKey, 1, Integer::sum);
+            return table;
+        });
         Sink network = sink;
         if (network == null) {
             dirty.set(true);
