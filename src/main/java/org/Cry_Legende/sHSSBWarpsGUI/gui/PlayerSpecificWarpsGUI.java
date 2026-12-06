@@ -3,11 +3,11 @@ package org.Cry_Legende.sHSSBWarpsGUI.gui;
 import com.bgsoftware.superiorskyblock.api.island.Island;
 import com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp;
 import com.bgsoftware.superiorskyblock.api.wrappers.SuperiorPlayer;
+import net.kyori.adventure.text.Component;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
 import org.Cry_Legende.sHSSBWarpsGUI.config.ConfigManager;
 import org.Cry_Legende.sHSSBWarpsGUI.config.ConfiguredItem;
 import org.Cry_Legende.sHSSBWarpsGUI.config.ItemConfig;
-import org.Cry_Legende.sHSSBWarpsGUI.hooks.SkinHeads;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.FeaturedWarpsManager;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.ChatUtils;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.PlayerNames;
@@ -16,11 +16,14 @@ import org.Cry_Legende.sHSSBWarpsGUI.utils.WarpRules;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -86,18 +89,16 @@ public class PlayerSpecificWarpsGUI extends BaseGUI {
         }
 
         String title = parsePlaceholders(guiConfig.title, warpOwnerOffline, customPlaceholders);
-        inventory = Bukkit.createInventory(this, guiConfig.size, ChatUtils.color(title));
+        inventory = Bukkit.createInventory(this, guiConfig.size, ChatUtils.component(title));
 
         if (guiConfig.staticItems != null) {
             for (ConfiguredItem configuredItem : guiConfig.staticItems) {
                 if (configuredItem.itemConfig == null) continue;
 
-                ItemStack itemStack = buildItemFromConfig(configuredItem.itemConfig, warpOwnerOffline, customPlaceholders);
+                boolean ownerHead = "PLAYER_INFO_HEAD".equalsIgnoreCase(configuredItem.itemConfig.action);
+                ItemStack itemStack = buildItemFromConfig(configuredItem.itemConfig, warpOwnerOffline, customPlaceholders, null,
+                    ownerHead ? warpOwnerOffline : null);
                 if (itemStack == null || itemStack.getType() == Material.AIR) continue;
-
-                if ("PLAYER_INFO_HEAD".equalsIgnoreCase(configuredItem.itemConfig.action) && itemStack.getType() == Material.PLAYER_HEAD) {
-                    SkinHeads.apply(itemStack, warpOwnerOffline);
-                }
 
                 for (int slot : configuredItem.slots) {
                     if (slot >= 0 && slot < guiConfig.size) {
@@ -136,8 +137,11 @@ public class PlayerSpecificWarpsGUI extends BaseGUI {
         ItemStack ssbIcon = warp.getRawIcon();
         if (ssbIcon != null && ssbIcon.hasItemMeta()) {
             ItemMeta iconMeta = ssbIcon.getItemMeta();
-            if (iconMeta != null && iconMeta.hasLore()) {
-                warpDescriptionLines.addAll(iconMeta.getLore());
+            List<Component> iconLore = iconMeta == null ? null : iconMeta.lore();
+            if (iconLore != null) {
+                for (Component line : iconLore) {
+                    warpDescriptionLines.add(ChatUtils.legacy(line));
+                }
             }
         }
         for (int i = 0; i < 5; i++) {
@@ -160,6 +164,14 @@ public class PlayerSpecificWarpsGUI extends BaseGUI {
         SuperiorPlayer ssbViewer = WarpRules.known(viewer.getUniqueId());
         ItemStack iconFromWarpSSB = ssbViewer != null ? warp.getIcon(ssbViewer) : warp.getRawIcon();
 
+        // warp visé (et action du bouton), écrits sur l'objet en même temps que son nom et sa description
+        Map<NamespacedKey, String> data = new HashMap<>(4);
+        data.put(WARP_OWNER_KEY, warpOwnerOffline.getUniqueId().toString());
+        data.put(WARP_NAME_KEY, warp.getName());
+        if (itemConfigToUse.action != null && !itemConfigToUse.action.equals("NONE")) {
+            data.put(ITEM_ACTION_KEY, itemConfigToUse.action);
+        }
+
         ItemStack displayItem;
 
         if (iconFromWarpSSB != null && iconFromWarpSSB.getType() != Material.AIR) {
@@ -171,42 +183,24 @@ public class PlayerSpecificWarpsGUI extends BaseGUI {
 
             ItemMeta meta = displayItem.getItemMeta();
             if (meta != null) {
-                meta.setDisplayName(ChatUtils.color(displayName));
-                meta.setLore(ChatUtils.color(displayLore));
+                meta.displayName(ChatUtils.component(displayName));
+                meta.lore(ChatUtils.components(displayLore));
                 if (itemConfigToUse.glow) {
                     meta.addEnchant(org.bukkit.enchantments.Enchantment.UNBREAKING, 1, true);
                     meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
                 }
+                PersistentDataContainer container = meta.getPersistentDataContainer();
+                data.forEach((key, value) -> container.set(key, PersistentDataType.STRING, value));
 
                 displayItem.setItemMeta(meta);
             }
         } else {
-            // warp sans icône : objet du modèle de config.yml
-            ItemConfig finalConfigForBuild = new ItemConfig(
-                itemConfigToUse.materialString,
-                parsePlaceholders(itemConfigToUse.nameTemplate, placeholderContext, customPlaceholders),
-                parseLorePlaceholders(itemConfigToUse.loreTemplate, placeholderContext, customPlaceholders),
-                itemConfigToUse.action,
-                itemConfigToUse.command,
-                itemConfigToUse.customModelData,
-                itemConfigToUse.glow,
-                itemConfigToUse.nbt,
-                itemConfigToUse.clickSound
-            );
-            displayItem = buildItemFromConfig(finalConfigForBuild, placeholderContext, null);
+            // warp sans icône : objet du modèle de config.yml, complété une seule fois (le nom du warp et sa description ne
+            // passent pas par PlaceholderAPI : placeholders du menu masqués, voir parsePlaceholders)
+            displayItem = buildItemFromConfig(itemConfigToUse, placeholderContext, customPlaceholders, data, null);
         }
 
-        if (displayItem != null) {
-            setItemPersistentData(displayItem, WARP_OWNER_KEY, warpOwnerOffline.getUniqueId().toString());
-            setItemPersistentData(displayItem, WARP_NAME_KEY, warp.getName());
-
-            if (itemConfigToUse.action != null && !itemConfigToUse.action.equals("NONE")) {
-                setItemPersistentData(displayItem, ITEM_ACTION_KEY, itemConfigToUse.action);
-            }
-        } else {
-            return new ItemStack(Material.BARRIER);
-        }
-        return displayItem;
+        return displayItem == null ? new ItemStack(Material.BARRIER) : displayItem;
     }
 
     /** Après une suppression : la liste des warps est relue, ou le joueur revient en arrière s'il n'en reste aucun. */

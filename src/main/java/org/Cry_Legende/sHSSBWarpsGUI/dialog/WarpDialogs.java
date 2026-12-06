@@ -2,6 +2,7 @@ package org.Cry_Legende.sHSSBWarpsGUI.dialog;
 
 import com.bgsoftware.superiorskyblock.api.island.Island;
 import com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp;
+import net.kyori.adventure.text.Component;
 import org.Cry_Legende.sHSSBWarpsGUI.DialogBlindness;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
 import org.Cry_Legende.sHSSBWarpsGUI.config.ConfigManager;
@@ -159,11 +160,15 @@ public final class WarpDialogs {
     private String currentDescription(IslandWarp warp, int maxLines) {
         ItemStack icon = warp.getRawIcon();
         ItemMeta meta = icon == null ? null : icon.getItemMeta();
-        List<String> lore = meta == null ? null : meta.getLore();
+        List<Component> lore = meta == null ? null : meta.lore();
         if (lore == null || lore.isEmpty()) {
             return "";
         }
-        return String.join("\n", lore.subList(0, Math.min(lore.size(), maxLines))).replace('§', '&');
+        List<String> lines = new ArrayList<>();
+        for (Component line : lore.subList(0, Math.min(lore.size(), maxLines))) {
+            lines.add(ChatUtils.legacy(line));
+        }
+        return String.join("\n", lines).replace('§', '&');
     }
 
     private void onDescription(Player player, IslandWarp warp, boolean confirmed, String value, Runnable fallback) {

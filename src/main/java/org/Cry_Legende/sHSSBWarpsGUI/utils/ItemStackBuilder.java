@@ -1,133 +1,89 @@
 package org.Cry_Legende.sHSSBWarpsGUI.utils;
 
-import org.Cry_Legende.sHSSBWarpsGUI.NomsJeu;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
 import org.Cry_Legende.sHSSBWarpsGUI.hooks.SkinHeads;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
+import org.bukkit.inventory.meta.components.CustomModelDataComponent;
+import org.bukkit.persistence.PersistentDataType;
 
-import java.util.Collections; // Pour lore vide
 import java.util.List;
 
+/**
+ * Objet de menu construit en une seule passe : toutes les données vont sur la même {@link ItemMeta}, copiée une fois à la
+ * création et posée une fois par {@link #build()}.
+ */
 public class ItemStackBuilder {
-    public ItemStack itemStack;
+
+    private final ItemStack itemStack;
     private ItemMeta itemMeta;
 
     public ItemStackBuilder(Material material) {
-        this.itemStack = new ItemStack(material != null ? material : Material.STONE); // Fallback si material est null
+        this.itemStack = new ItemStack(material != null ? material : Material.STONE);
         this.itemMeta = this.itemStack.getItemMeta();
-        if (this.itemMeta == null && material != Material.AIR) { // Air n'a pas de meta, mais les autres devraient
-            // Cela peut arriver si le serveur a des soucis ou si le material est très inhabituel
+        if (this.itemMeta == null && material != Material.AIR) {
             SHSSBWarpsGUI.getInstance().getLogger().warning("ItemMeta est null pour le material: " + material.name() + ". L'item pourrait ne pas être correctement construit.");
-            // Créer une meta par défaut pour éviter les NPEs plus tard, bien que limitée
             this.itemMeta = SHSSBWarpsGUI.getInstance().getServer().getItemFactory().getItemMeta(material);
         }
     }
 
-    public ItemStackBuilder(ItemStack itemStack) {
-        if (itemStack == null) {
-            SHSSBWarpsGUI.getInstance().getLogger().warning("ItemStackBuilder a reçu un ItemStack null. Utilisation de STONE par défaut.");
-            this.itemStack = new ItemStack(Material.STONE);
-        } else {
-            this.itemStack = itemStack.clone();
-        }
-        this.itemMeta = this.itemStack.getItemMeta();
-        if (this.itemMeta == null && this.itemStack.getType() != Material.AIR) {
-            SHSSBWarpsGUI.getInstance().getLogger().warning("ItemMeta est null pour l'ItemStack cloné: " + this.itemStack.getType().name());
-            this.itemMeta = SHSSBWarpsGUI.getInstance().getServer().getItemFactory().getItemMeta(this.itemStack.getType());
-        }
-    }
-
-    public static ItemStackBuilder fromMaterial(String materialString) {
-        Material material = NomsJeu.materiau(materialString, null, null);
-        if (material == null) {
-            SHSSBWarpsGUI.getInstance().getLogger().warning("Material invalide dans ItemStackBuilder: '" + materialString + "'. Utilisation de STONE par défaut.");
-            material = Material.STONE;
-        }
-        return new ItemStackBuilder(material);
-    }
-
     public ItemStackBuilder setName(String name) {
-        if (itemMeta != null && name != null) { // Vérifier si itemMeta n'est pas null
-            itemMeta.setDisplayName(ChatUtils.color(name));
+        if (itemMeta != null && name != null) {
+            itemMeta.displayName(ChatUtils.component(name));
         }
         return this;
     }
 
     public ItemStackBuilder setLore(List<String> lore) {
-        if (itemMeta != null && lore != null) { // Vérifier si itemMeta n'est pas null
-            itemMeta.setLore(ChatUtils.color(lore)); // ChatUtils.color gère déjà la liste
-        } else if (itemMeta != null && lore == null) {
-            itemMeta.setLore(Collections.emptyList()); // Mettre un lore vide si null est passé
+        if (itemMeta != null) {
+            itemMeta.lore(lore == null || lore.isEmpty() ? null : ChatUtils.components(lore));
         }
         return this;
     }
 
-    // Pas besoin de setLore avec OfflinePlayer ici, car les placeholders sont appliqués avant d'appeler setLore
-
-    public ItemStackBuilder setAmount(int amount) {
-        itemStack.setAmount(Math.max(1, amount)); // S'assurer que le montant est au moins 1
-        return this;
-    }
-
-    public ItemStackBuilder addEnchant(Enchantment enchantment, int level, boolean ignoreLevelRestriction) {
-        if (itemMeta != null && enchantment != null) {
-            itemMeta.addEnchant(enchantment, level, ignoreLevelRestriction);
+    /** Modèle personnalisé de l'objet ; sans effet pour une valeur nulle ou négative. */
+    public ItemStackBuilder setCustomModelData(int data) {
+        if (itemMeta != null && data > 0) {
+            CustomModelDataComponent component = itemMeta.getCustomModelDataComponent();
+            component.setFloats(List.of((float) data));
+            itemMeta.setCustomModelDataComponent(component);
         }
         return this;
     }
 
-    public ItemStackBuilder setGlow(boolean glow) {
-        if (itemMeta == null) return this;
-        if (glow) {
-            // Utiliser un enchantement moins commun pour éviter les conflits, mais Durability est standard.
-            Enchantment glowEnchant = Enchantment.LUCK_OF_THE_SEA; // Ou un autre qui n'a pas d'effet visible par défaut
-            try { // Essayer LUCK, fallback sur DURABILITY si LUCK n'est pas disponible (versions plus anciennes)
-                glowEnchant = Enchantment.LUCK_OF_THE_SEA; // Spigot utilise ce nom pour Luck
-            } catch (IllegalArgumentException e) {
-                glowEnchant = Enchantment.UNBREAKING;
-            }
-            itemMeta.addEnchant(glowEnchant, 1, true);
+    /** Objet qui brille : un enchantement caché. */
+    public ItemStackBuilder glow() {
+        if (itemMeta != null) {
+            itemMeta.addEnchant(Enchantment.LUCK_OF_THE_SEA, 1, true);
             itemMeta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
-        } else {
-            // Retirer tous les enchants si le seul but était le glow et qu'il n'y en a qu'un.
-            // C'est délicat car on ne sait pas si d'autres enchants étaient intentionnels.
-            // Une approche plus sûre est de ne retirer que l'enchantement de glow spécifique si on le connaît.
-            // Pour la simplicité, si on désactive le glow, on retire tous les enchants cachés s'il n'y a qu'un enchant.
-            boolean hadGlowEnchant = false;
-            for (Enchantment ench : itemMeta.getEnchants().keySet()) { // Vérifier tous les enchants
-                if (itemMeta.hasItemFlag(ItemFlag.HIDE_ENCHANTS)) { // S'ils étaient cachés, on les enlève
-                    itemMeta.removeEnchant(ench);
-                    hadGlowEnchant = true;
-                }
-            }
-            if (hadGlowEnchant) itemMeta.removeItemFlags(ItemFlag.HIDE_ENCHANTS);
         }
         return this;
     }
 
-    // Tête du joueur avec son skin (SHSkins, voir SkinHeads)
-    public ItemStackBuilder setSkullOwner(OfflinePlayer owner) {
-        if (itemMeta instanceof SkullMeta && owner != null) {
-            SkinHeads.apply((SkullMeta) itemMeta, owner);
+    /** Tête d'un joueur avec son skin (SHSkins, voir {@link SkinHeads}) ; sans effet sur un objet qui n'est pas une tête. */
+    public ItemStackBuilder skin(OfflinePlayer owner) {
+        if (itemMeta instanceof SkullMeta skull && owner != null) {
+            SkinHeads.apply(skull, owner);
         }
         return this;
     }
 
-    public ItemStackBuilder addItemFlags(ItemFlag... flags) {
-        if (itemMeta != null && flags != null) {
-            itemMeta.addItemFlags(flags);
+    /** Donnée du plugin écrite sur l'objet (action du bouton, commande, warp visé...). */
+    public ItemStackBuilder setData(NamespacedKey key, String value) {
+        if (itemMeta != null && key != null && value != null) {
+            itemMeta.getPersistentDataContainer().set(key, PersistentDataType.STRING, value);
         }
         return this;
     }
 
     public ItemStack build() {
-        if (itemMeta != null) { // Appliquer la meta seulement si elle existe
+        if (itemMeta != null) {
             itemStack.setItemMeta(itemMeta);
         }
         return itemStack;

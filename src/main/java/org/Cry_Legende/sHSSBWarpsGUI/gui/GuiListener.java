@@ -191,7 +191,7 @@ public class GuiListener implements Listener {
 
 
         if (guiContextForActionHandler == null &&
-            !action.toUpperCase().startsWith("CONFIRM_") &&
+            !action.toUpperCase(Locale.ROOT).startsWith("CONFIRM_") &&
             !action.equalsIgnoreCase("BACK_FROM_CONFIRM_TO_PREVIOUS") &&
             !action.equalsIgnoreCase("CLOSE_GUI") &&
             !action.equalsIgnoreCase("DO_DELETE_WARP")
@@ -200,7 +200,7 @@ public class GuiListener implements Listener {
             return;
         }
 
-        if (!action.toUpperCase().startsWith("CONFIRM_") && !action.equalsIgnoreCase("DO_DELETE_WARP")) {
+        if (!action.toUpperCase(Locale.ROOT).startsWith("CONFIRM_") && !action.equalsIgnoreCase("DO_DELETE_WARP")) {
             if (PlayerChatInput.hasPendingAction(player)) {
                 PlayerChatInput.clearPendingAction(player);
                 ChatUtils.sendMessage(player, plugin.getConfigManager().msgPendingInputActionCancelled);
@@ -210,7 +210,7 @@ public class GuiListener implements Listener {
             }
         }
 
-        switch (action.toUpperCase()) {
+        switch (action.toUpperCase(Locale.ROOT)) {
             case "PREVIOUS_PAGE":
                 if (guiContextForActionHandler != null) guiContextForActionHandler.previousPage();
                 break;
@@ -295,7 +295,7 @@ public class GuiListener implements Listener {
      * warps d'un joueur ou du menu de gestion, téléportation : son de navigation, d'arrivée ou de refus selon le cas).
      */
     private static String clickSoundCategory(String action, ClickType click) {
-        switch (action.toUpperCase()) {
+        switch (action.toUpperCase(Locale.ROOT)) {
             case "PREVIOUS_PAGE":
             case "NEXT_PAGE":
             case "BACK":
@@ -490,7 +490,7 @@ public class GuiListener implements Listener {
         boolean isCurrentlyFeatured = currentFeatureEntry != null && !currentFeatureEntry.isExpired();
 
         String confirmGuiTitle = isCurrentlyFeatured ? cfgMgr.titleUnfeatureConfirmGui : cfgMgr.titleFeatureConfirmGui;
-        Inventory confirmInv = Bukkit.createInventory(new ConfirmationGUICallbackHolder(currentWarpListOrManageGui), cfgMgr.confirmGuiSize, ChatUtils.color(confirmGuiTitle));
+        Inventory confirmInv = Bukkit.createInventory(new ConfirmationGUICallbackHolder(currentWarpListOrManageGui), cfgMgr.confirmGuiSize, ChatUtils.component(confirmGuiTitle));
 
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("%warp_name%", warpName);
@@ -516,20 +516,14 @@ public class GuiListener implements Listener {
             currentWarpListOrManageGui.parsePlaceholders(buttonConfigSrc.nameTemplate, player, placeholders),
             currentWarpListOrManageGui.parseLorePlaceholders(buttonConfigSrc.loreTemplate, player, placeholders)
         );
-        ItemStack confirmButton = currentWarpListOrManageGui.buildItemFromConfig(confirmButtonDisplayConfig, player, null);
-
-        if (confirmButton != null) {
-            currentWarpListOrManageGui.setItemPersistentData(confirmButton, BaseGUI.WARP_OWNER_KEY, ownerUUIDString);
-            currentWarpListOrManageGui.setItemPersistentData(confirmButton, BaseGUI.WARP_NAME_KEY, warpName);
-        }
+        ItemStack confirmButton = currentWarpListOrManageGui.buildItemFromConfig(confirmButtonDisplayConfig, player, null,
+            Map.of(BaseGUI.WARP_OWNER_KEY, ownerUUIDString, BaseGUI.WARP_NAME_KEY, warpName), null);
 
         ItemStack cancelButton = new ItemStackBuilder(cfgMgr.material(cfgMgr.confirmGuiFeatureCancelMaterial, Material.BARRIER))
             .setName(currentWarpListOrManageGui.parsePlaceholders(cfgMgr.itemCancelNameFeatureConfirmGui, player, placeholders))
             .setLore(currentWarpListOrManageGui.parseLorePlaceholders(cfgMgr.itemCancelLoreFeatureConfirmGui, player, placeholders))
+            .setData(BaseGUI.ITEM_ACTION_KEY, "BACK_FROM_CONFIRM_TO_PREVIOUS")
             .build();
-        if (cancelButton != null) {
-            currentWarpListOrManageGui.setItemPersistentData(cancelButton, BaseGUI.ITEM_ACTION_KEY, "BACK_FROM_CONFIRM_TO_PREVIOUS");
-        }
 
         confirmInv.setItem(cfgMgr.confirmGuiConfirmSlot, confirmButton);
         confirmInv.setItem(cfgMgr.confirmGuiCancelSlot, cancelButton);
@@ -537,7 +531,7 @@ public class GuiListener implements Listener {
         ItemStack filler = new ItemStack(cfgMgr.material(cfgMgr.confirmGuiFillerMaterial, Material.GRAY_STAINED_GLASS_PANE));
         ItemMeta fillerMeta = filler.getItemMeta();
         if (fillerMeta != null) {
-            fillerMeta.setDisplayName(" ");
+            fillerMeta.displayName(ChatUtils.component(" "));
             filler.setItemMeta(fillerMeta);
         }
         for (int i = 0; i < confirmInv.getSize(); i++) {

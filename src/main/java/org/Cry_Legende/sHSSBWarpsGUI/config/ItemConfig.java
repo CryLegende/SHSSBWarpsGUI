@@ -1,6 +1,7 @@
 package org.Cry_Legende.sHSSBWarpsGUI.config;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class ItemConfig {
@@ -19,7 +20,7 @@ public class ItemConfig {
         this.materialString = (materialString == null || materialString.isEmpty()) ? "STONE" : materialString;
         this.nameTemplate = nameTemplate;
         this.loreTemplate = loreTemplate;
-        this.action = (action == null || action.isEmpty()) ? "NONE" : action.toUpperCase();
+        this.action = (action == null || action.isEmpty()) ? "NONE" : action.toUpperCase(Locale.ROOT);
         this.command = command;
         this.customModelData = customModelData;
         this.glow = glow;

@@ -6,7 +6,6 @@ import com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp;
 import com.bgsoftware.superiorskyblock.api.wrappers.SuperiorPlayer;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
 import org.Cry_Legende.sHSSBWarpsGUI.config.ConfigManager;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -55,7 +54,7 @@ public final class WarpRules {
         if (input == null || input.isEmpty() || input.length() > SSB_MAX_NAME_LENGTH) {
             return RenameCheck.INVALID;
         }
-        String visible = ChatColor.stripColor(ChatUtils.color(input));
+        String visible = ChatUtils.strip(ChatUtils.color(input));
         if (visible.isBlank() || visible.length() > maxNameLength(plugin)) {
             return RenameCheck.INVALID;
         }
@@ -119,7 +118,7 @@ public final class WarpRules {
             currentIcon = new ItemStack(Material.PAPER);
             ItemMeta tempMeta = currentIcon.getItemMeta();
             if (tempMeta != null) {
-                tempMeta.setDisplayName(ChatUtils.color(plugin.getConfigManager().text("placeholders.default-icon-name").replace("%warp_name%", warp.getName())));
+                tempMeta.displayName(ChatUtils.component(plugin.getConfigManager().text("placeholders.default-icon-name").replace("%warp_name%", warp.getName())));
                 currentIcon.setItemMeta(tempMeta);
             }
         } else {
@@ -128,9 +127,9 @@ public final class WarpRules {
         ItemMeta meta = currentIcon.getItemMeta();
         if (meta != null) {
             if (lines.isEmpty()) {
-                meta.setLore(null);
+                meta.lore(null);
             } else {
-                meta.setLore(ChatUtils.color(lines));
+                meta.lore(ChatUtils.components(lines));
             }
             currentIcon.setItemMeta(meta);
             warp.setIcon(currentIcon);

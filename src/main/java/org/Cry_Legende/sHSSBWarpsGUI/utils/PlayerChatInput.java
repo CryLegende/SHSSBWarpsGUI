@@ -2,6 +2,7 @@ package org.Cry_Legende.sHSSBWarpsGUI.utils;
 
 import com.bgsoftware.superiorskyblock.api.island.Island;
 import com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp;
+import io.papermc.paper.event.player.AsyncChatEvent;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
 import org.Cry_Legende.sHSSBWarpsGUI.config.ConfigManager;
 import org.bukkit.Bukkit;
@@ -9,7 +10,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.util.ArrayList;
@@ -71,14 +71,15 @@ public class PlayerChatInput implements Listener {
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-    public void onPlayerChat(AsyncPlayerChatEvent event) {
+    public void onPlayerChat(AsyncChatEvent event) {
         Player player = event.getPlayer();
         UUID playerId = player.getUniqueId();
 
         PendingWarpActionInfo actionInfo = pendingActions.get(playerId);
         if (actionInfo != null) {
             event.setCancelled(true);
-            String input = event.getMessage();
+            // le texte comme le joueur l'a tapé, codes & compris : message() est déjà passé par la décoration du chat des autres plugins
+            String input = event.signedMessage().message();
 
             Bukkit.getScheduler().runTask(plugin, () -> {
                 ConfigManager cfgMgr = plugin.getConfigManager();

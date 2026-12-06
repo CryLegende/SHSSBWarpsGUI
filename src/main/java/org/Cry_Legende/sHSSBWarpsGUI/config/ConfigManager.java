@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
@@ -300,7 +301,7 @@ public class ConfigManager {
         String name = section.getString("name-template", section.getString("name", ""));
         List<String> lore = section.getStringList("lore-template");
         if (lore.isEmpty() && section.isList("lore")) lore = section.getStringList("lore");
-        String action = section.getString("action", defaultActionOnError).toUpperCase();
+        String action = section.getString("action", defaultActionOnError).toUpperCase(Locale.ROOT);
         String command = section.getString("command");
         int modelData = section.getInt("custom-model-data", 0);
         boolean glow = section.getBoolean("glow", false);
@@ -458,7 +459,7 @@ public class ConfigManager {
         }
         long totalMillis = 0;
         Pattern pattern = Pattern.compile("(\\d+)([wdhms])");
-        Matcher matcher = pattern.matcher(durationStr.toLowerCase());
+        Matcher matcher = pattern.matcher(durationStr.toLowerCase(Locale.ROOT));
         boolean foundAny = false;
         while (matcher.find()) {
             foundAny = true;

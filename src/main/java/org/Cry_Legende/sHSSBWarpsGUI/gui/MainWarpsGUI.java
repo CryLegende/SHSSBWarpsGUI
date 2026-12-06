@@ -5,7 +5,6 @@ import com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
 import org.Cry_Legende.sHSSBWarpsGUI.config.ConfigManager;
 import org.Cry_Legende.sHSSBWarpsGUI.config.ItemConfig;
-import org.Cry_Legende.sHSSBWarpsGUI.hooks.SkinHeads;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.FavoritesManager;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpManager;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.ChatUtils;
@@ -199,6 +198,7 @@ public class MainWarpsGUI extends BaseGUI {
             }
         }
 
+        // modèle complété une seule fois (placeholders du menu masqués pendant PlaceholderAPI, voir parsePlaceholders)
         ItemConfig displayConfig = new ItemConfig(
             baseItemConfig.materialString,
             baseItemConfig.nameTemplate,
@@ -209,22 +209,12 @@ public class MainWarpsGUI extends BaseGUI {
             baseItemConfig.glow,
             baseItemConfig.nbt,
             baseItemConfig.clickSound
-        ).generateDisplayInstance(
-            parsePlaceholders(baseItemConfig.nameTemplate, placeholderContext, customPlaceholders),
-            parseLorePlaceholders(loreToUse, placeholderContext, customPlaceholders)
         );
 
-        ItemStack displayItem = buildItemFromConfig(displayConfig, placeholderContext, null);
+        ItemStack displayItem = buildItemFromConfig(displayConfig, placeholderContext, customPlaceholders,
+            Map.of(ITEM_ACTION_KEY, displayConfig.action, TARGET_PLAYER_UUID_KEY, placeholderContext.getUniqueId().toString()),
+            placeholderContext);
 
-        if (displayItem == null) return new ItemStack(Material.BARRIER);
-
-        setItemPersistentData(displayItem, ITEM_ACTION_KEY, displayConfig.action);
-        setItemPersistentData(displayItem, TARGET_PLAYER_UUID_KEY, placeholderContext.getUniqueId().toString());
-
-        if (displayItem.getType() == Material.PLAYER_HEAD) {
-            SkinHeads.apply(displayItem, placeholderContext);
-        }
-
-        return displayItem;
+        return displayItem == null ? new ItemStack(Material.BARRIER) : displayItem;
     }
 }

@@ -10,6 +10,7 @@ import org.bukkit.event.server.TabCompleteEvent;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 public class CommandManager implements Listener {
 
@@ -30,7 +31,7 @@ public class CommandManager implements Listener {
         Player player = event.getPlayer();
         String command = message.substring(1);
         String[] parts = command.split(" ");
-        String label = parts[0].toLowerCase();
+        String label = parts[0].toLowerCase(Locale.ROOT);
 
         if (!label.equals("is") && !label.equals("island")) {
             return;
@@ -38,7 +39,7 @@ public class CommandManager implements Listener {
 
         if (parts.length < 2) return;
 
-        String subCommand = parts[1].toLowerCase();
+        String subCommand = parts[1].toLowerCase(Locale.ROOT);
         String[] args = Arrays.copyOfRange(parts, 2, parts.length);
 
         switch (subCommand) {
@@ -66,7 +67,7 @@ public class CommandManager implements Listener {
         if (!buffer.regionMatches(true, 0, "/is ", 0, 4) && !buffer.regionMatches(true, 0, "/island ", 0, 8)) return;
 
         String[] parts = buffer.substring(1).split(" ", -1);
-        String label = parts[0].toLowerCase();
+        String label = parts[0].toLowerCase(Locale.ROOT);
 
         if (!label.equals("is") && !label.equals("island")) {
             return;
@@ -75,7 +76,7 @@ public class CommandManager implements Listener {
         // On n'intervient que si une sous-commande a été tapée, pour ne pas casser la complétion des sous-commandes de SSB2.
         if (parts.length > 2) {
             Player player = (Player) event.getSender();
-            String subCommand = parts[1].toLowerCase();
+            String subCommand = parts[1].toLowerCase(Locale.ROOT);
             String[] subArgs = Arrays.copyOfRange(parts, 2, parts.length);
             List<String> completions = null;
 

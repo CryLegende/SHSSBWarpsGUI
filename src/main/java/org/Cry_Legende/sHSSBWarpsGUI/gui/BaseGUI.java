@@ -27,6 +27,7 @@ import org.bukkit.persistence.PersistentDataType;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -72,7 +73,7 @@ public abstract class BaseGUI implements InventoryHolder {
 
     protected void createAndFillInventory() {
         String title = parsePlaceholders(guiConfig.title, viewer, null);
-        inventory = Bukkit.createInventory(this, guiConfig.size, ChatUtils.color(title));
+        inventory = Bukkit.createInventory(this, guiConfig.size, ChatUtils.component(title));
         fillStaticItems();
         fillDynamicItems();
         updateNavigationButtonsState();
@@ -164,6 +165,17 @@ public abstract class BaseGUI implements InventoryHolder {
     }
 
     protected ItemStack buildItemFromConfig(ItemConfig itemCfg, OfflinePlayer placeholderContext, Map<String, String> additionalPlaceholders) {
+        return buildItemFromConfig(itemCfg, placeholderContext, additionalPlaceholders, null, null);
+    }
+
+    /**
+     * Objet d'un modèle de config.yml, construit en une seule passe sur son ItemMeta.
+     *
+     * @param data   données du plugin écrites sur l'objet en plus de celles du modèle (warp visé, joueur visé...), ou null
+     * @param skinOf joueur dont la tête prend le skin si l'objet est une tête, ou null
+     */
+    protected ItemStack buildItemFromConfig(ItemConfig itemCfg, OfflinePlayer placeholderContext, Map<String, String> additionalPlaceholders,
+                                            Map<NamespacedKey, String> data, OfflinePlayer skinOf) {
         if (itemCfg == null) {
             plugin.getLogger().warning("buildItemFromConfig a reçu ItemConfig null. Context: " + (placeholderContext != null ? PlayerNames.of(placeholderContext) : "null"));
             return new ItemStack(Material.BARRIER);
@@ -178,46 +190,28 @@ public abstract class BaseGUI implements InventoryHolder {
             plugin.getLogger().warning("Matériau invalide '" + itemCfg.materialString + "' pour item (nom template: '" + itemCfg.nameTemplate + "'). Utilisation de BARRIER.");
             mat = Material.BARRIER;
         }
-        ItemStackBuilder builder = new ItemStackBuilder(mat);
-
-        String name = parsePlaceholders(itemCfg.nameTemplate, placeholderContext, additionalPlaceholders);
-        List<String> lore = parseLorePlaceholders(itemCfg.loreTemplate, placeholderContext, additionalPlaceholders);
-
-        builder.setName(name);
-        builder.setLore(lore);
-
-        ItemMeta currentMeta = builder.build().getItemMeta();
-        if (currentMeta != null) {
-            if (itemCfg.customModelData > 0) {
-                currentMeta.setCustomModelData(itemCfg.customModelData);
-            }
-            builder.itemStack.setItemMeta(currentMeta);
-        }
-
+        ItemStackBuilder builder = new ItemStackBuilder(mat)
+            .setName(parsePlaceholders(itemCfg.nameTemplate, placeholderContext, additionalPlaceholders))
+            .setLore(parseLorePlaceholders(itemCfg.loreTemplate, placeholderContext, additionalPlaceholders))
+            .setCustomModelData(itemCfg.customModelData);
         if (itemCfg.glow) {
-            builder.setGlow(true);
+            builder.glow();
         }
-
-        ItemStack item = builder.build();
-
         if (itemCfg.action != null && !itemCfg.action.equalsIgnoreCase("NONE")) {
-            setItemPersistentData(item, ITEM_ACTION_KEY, itemCfg.action);
+            builder.setData(ITEM_ACTION_KEY, itemCfg.action);
         }
         if ("COMMAND".equalsIgnoreCase(itemCfg.action) && itemCfg.command != null) {
-            setItemPersistentData(item, ITEM_COMMAND_KEY, itemCfg.command);
+            builder.setData(ITEM_COMMAND_KEY, itemCfg.command);
         }
-
         if (itemCfg.nbt != null) {
-            ItemMeta metaForNbt = item.getItemMeta();
-            if (metaForNbt != null) {
-                PersistentDataContainer pdc = metaForNbt.getPersistentDataContainer();
-                for (Map.Entry<String, String> nbtEntry : itemCfg.nbt.entrySet()) {
-                    pdc.set(new NamespacedKey(plugin, nbtEntry.getKey().toLowerCase().replace(" ", "_")), PersistentDataType.STRING, nbtEntry.getValue());
-                }
-                item.setItemMeta(metaForNbt);
+            for (Map.Entry<String, String> nbtEntry : itemCfg.nbt.entrySet()) {
+                builder.setData(new NamespacedKey(plugin, nbtEntry.getKey().toLowerCase(Locale.ROOT).replace(" ", "_")), nbtEntry.getValue());
             }
         }
-        return item;
+        if (data != null) {
+            data.forEach(builder::setData);
+        }
+        return builder.skin(skinOf).build();
     }
 
     protected SoundConfig getSoundConfigForItem(ItemConfig itemConfigFromLayoutOrTemplate) {

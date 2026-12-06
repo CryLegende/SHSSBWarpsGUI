@@ -24,6 +24,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -118,7 +119,7 @@ public class IslandCommand {
             return;
         }
         String warpName = args[0];
-        String option = args[1].toLowerCase();
+        String option = args[1].toLowerCase(Locale.ROOT);
         IslandWarp warp = island.getWarp(warpName);
         if (warp == null) {
             ChatUtils.sendMessage(player, cfg.msgWarpNotFound.replace("%warp_name%", warpName));
@@ -145,15 +146,15 @@ public class IslandCommand {
 
     public List<String> getWarpsTabComplete(Player player, String[] args) {
         if (args.length == 1 && player.hasPermission("shssbwarpsgui.warps.list.other")) {
-            String input = args[0].toLowerCase();
+            String input = args[0].toLowerCase(Locale.ROOT);
             List<String> names = Bukkit.getOnlinePlayers().stream()
                 .filter(player::canSee)
                 .map(Player::getName)
-                .filter(name -> name.toLowerCase().startsWith(input))
+                .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(input))
                 .collect(Collectors.toList());
             // joueurs des autres serveurs (vide sans SHNetwork)
             for (String name : plugin.remoteOnlineNames()) {
-                if (name.toLowerCase().startsWith(input) && !names.contains(name)) {
+                if (name.toLowerCase(Locale.ROOT).startsWith(input) && !names.contains(name)) {
                     names.add(name);
                 }
             }
@@ -166,9 +167,9 @@ public class IslandCommand {
         if (args.length == 1 && player.hasPermission("shssbwarpsgui.warp.teleport")) {
             Island island = WarpRules.islandOf(player.getUniqueId());
             if (island != null) {
-                String input = args[0].toLowerCase();
+                String input = args[0].toLowerCase(Locale.ROOT);
                 return island.getIslandWarps().keySet().stream()
-                    .filter(warpName -> warpName.toLowerCase().startsWith(input))
+                    .filter(warpName -> warpName.toLowerCase(Locale.ROOT).startsWith(input))
                     .collect(Collectors.toList());
             }
         }
@@ -181,14 +182,14 @@ public class IslandCommand {
         if (island == null) return Collections.emptyList();
 
         if (args.length == 1) {
-            String input = args[0].toLowerCase();
+            String input = args[0].toLowerCase(Locale.ROOT);
             return island.getIslandWarps().keySet().stream()
-                .filter(warpName -> warpName.toLowerCase().startsWith(input))
+                .filter(warpName -> warpName.toLowerCase(Locale.ROOT).startsWith(input))
                 .collect(Collectors.toList());
         }
 
         if (args.length == 2) {
-            String input = args[1].toLowerCase();
+            String input = args[1].toLowerCase(Locale.ROOT);
             return Arrays.asList("rename", "confirmicon").stream()
                 .filter(opt -> opt.startsWith(input))
                 .collect(Collectors.toList());
@@ -216,7 +217,7 @@ public class IslandCommand {
         if (newMeta != null) {
             ItemStack oldIcon = warp.getRawIcon();
             ItemMeta oldMeta = oldIcon == null ? null : oldIcon.getItemMeta();
-            newMeta.setLore(oldMeta != null && oldMeta.hasLore() ? oldMeta.getLore() : null);
+            newMeta.lore(oldMeta != null && oldMeta.hasLore() ? oldMeta.lore() : null);
             newIcon.setItemMeta(newMeta);
         }
 

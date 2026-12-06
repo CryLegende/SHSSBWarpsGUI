@@ -21,6 +21,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 public class ManageWarpGUI extends BaseGUI {
@@ -43,7 +44,7 @@ public class ManageWarpGUI extends BaseGUI {
         if (guiConfig == null) {
             plugin.getLogger().severe("GuiConfig est null pour ManageWarpGUI. Impossible de créer l'inventaire.");
             ChatUtils.sendMessage(viewer, plugin.getConfigManager().text("manage-warp-messages.open-error"));
-            inventory = Bukkit.createInventory(this, 27, ChatUtils.color(plugin.getConfigManager().text("manage-warp-messages.open-error-title"))); // Fallback inventory
+            inventory = Bukkit.createInventory(this, 27, ChatUtils.component(plugin.getConfigManager().text("manage-warp-messages.open-error-title"))); // Fallback inventory
             return;
         }
         Map<String, String> titlePlaceholders = new HashMap<>();
@@ -51,7 +52,7 @@ public class ManageWarpGUI extends BaseGUI {
         titlePlaceholders.put("%owner_name%", PlayerNames.of(warpOwner, plugin.getConfigManager().text("placeholders.unknown-player")));
 
         String title = parsePlaceholders(guiConfig.title, warpOwner, titlePlaceholders);
-        inventory = Bukkit.createInventory(this, guiConfig.size, ChatUtils.color(title));
+        inventory = Bukkit.createInventory(this, guiConfig.size, ChatUtils.component(title));
 
         if (guiConfig.staticItems != null) {
             for (ConfiguredItem configuredItemEntry : guiConfig.staticItems) {
@@ -106,11 +107,10 @@ public class ManageWarpGUI extends BaseGUI {
                     );
                 }
 
-                ItemStack itemStack = buildItemFromConfig(processedItemCfg, warpOwner, itemPlaceholders);
+                // le warp visé est écrit sur chaque bouton pour l'action du clic
+                ItemStack itemStack = buildItemFromConfig(processedItemCfg, warpOwner, itemPlaceholders,
+                    Map.of(WARP_OWNER_KEY, warpOwner.getUniqueId().toString(), WARP_NAME_KEY, warpToManage.getName()), null);
                 if (itemStack != null) {
-                    // le warp visé est écrit sur chaque bouton pour l'action du clic
-                    setItemPersistentData(itemStack, WARP_OWNER_KEY, warpOwner.getUniqueId().toString());
-                    setItemPersistentData(itemStack, WARP_NAME_KEY, warpToManage.getName());
 
                     for (int slot : configuredItemEntry.slots) {
                         if (slot >= 0 && slot < guiConfig.size) {
@@ -152,7 +152,7 @@ public class ManageWarpGUI extends BaseGUI {
         ConfigManager cfgMgr = plugin.getConfigManager();
         String messageToSend;
 
-        switch (action.toUpperCase()) {
+        switch (action.toUpperCase(Locale.ROOT)) {
             case "EDIT_WARP_ICON":
                 messageToSend = cfgMgr.instructionSetIcon.replace("%warp_name%", warpNameFromPDC);
                 ChatUtils.sendMessage(player, messageToSend);
@@ -318,7 +318,7 @@ public class ManageWarpGUI extends BaseGUI {
         Inventory confirmDeleteInv = Bukkit.createInventory(
             new GuiListener.ConfirmationGUICallbackHolder(this),
             cfg.confirmGuiSize,
-            ChatUtils.color(cfg.text("delete-confirmation-gui-texts.title").replace("%warp_name%", warpToManage.getName()))
+            ChatUtils.component(cfg.text("delete-confirmation-gui-texts.title").replace("%warp_name%", warpToManage.getName()))
         );
 
         Map<String, String> placeholders = new HashMap<>();
@@ -329,8 +329,8 @@ public class ManageWarpGUI extends BaseGUI {
             cfg.textList("delete-confirmation-gui-texts.confirm-button.lore"),
             "DO_DELETE_WARP", null, 0, true, null,
             null);
-        ItemStack yesDeleteItem = buildItemFromConfig(yesDeleteCfg, player, placeholders);
-        setItemPersistentData(yesDeleteItem, WARP_NAME_KEY, warpToManage.getName());
+        ItemStack yesDeleteItem = buildItemFromConfig(yesDeleteCfg, player, placeholders,
+            Map.of(WARP_NAME_KEY, warpToManage.getName()), null);
 
         // Bouton Non (Annuler)
         ItemConfig noCancelCfg = new ItemConfig(cfg.confirmGuiDeleteCancelMaterial, cfg.text("delete-confirmation-gui-texts.cancel-button.name"),
@@ -345,7 +345,7 @@ public class ManageWarpGUI extends BaseGUI {
         ItemStack filler = new ItemStack(cfg.material(cfg.confirmGuiFillerMaterial, Material.GRAY_STAINED_GLASS_PANE));
         ItemMeta fillerMeta = filler.getItemMeta();
         if (fillerMeta != null) {
-            fillerMeta.setDisplayName(" ");
+            fillerMeta.displayName(ChatUtils.component(" "));
             filler.setItemMeta(fillerMeta);
         }
         for (int i = 0; i < confirmDeleteInv.getSize(); i++) {
