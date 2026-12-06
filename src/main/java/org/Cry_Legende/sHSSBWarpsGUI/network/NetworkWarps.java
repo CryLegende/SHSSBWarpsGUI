@@ -650,7 +650,7 @@ public final class NetworkWarps implements Listener {
         if (!file.isFile()) {
             return visits;
         }
-        ConfigurationSection section = YamlConfiguration.loadConfiguration(file).getConfigurationSection("visits");
+        ConfigurationSection section = WarpVisitManager.readVisitsFile(file).getConfigurationSection("visits");
         if (section == null) {
             return visits;
         }

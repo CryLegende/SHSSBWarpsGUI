@@ -7,7 +7,7 @@ import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.AtomicFiles;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.WarpRules;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 
@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.logging.Level;
 
 /**
  * Compteurs de visites des warps, par chef d'île et par nom de warp (en minuscules). Une visite compte quand le joueur
@@ -69,12 +70,33 @@ public class WarpVisitManager {
         return warpName.toLowerCase(Locale.ROOT);
     }
 
+    /**
+     * YAML de warp_visits.yml : un nom de warp peut contenir un point, qui ne doit pas devenir un sous-chemin (« a.b »
+     * serait écrit « a: b: » et son compteur perdu au chargement suivant).
+     */
+    public static YamlConfiguration visitsYaml() {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.options().pathSeparator('\u0000');
+        return yaml;
+    }
+
+    /** warp_visits.yml lu avec {@link #visitsYaml()} ; un fichier illisible donne des compteurs vides, comme avant. */
+    public static YamlConfiguration readVisitsFile(File file) {
+        YamlConfiguration yaml = visitsYaml();
+        try {
+            yaml.load(file);
+        } catch (IOException | InvalidConfigurationException e) {
+            SHSSBWarpsGUI.getInstance().getLogger().log(Level.SEVERE, "warp_visits.yml illisible : " + e.getMessage());
+        }
+        return yaml;
+    }
+
     public void loadVisits() {
         visitCounts.clear();
         if (!visitsFile.isFile()) {
             return;
         }
-        FileConfiguration visitsConfig = YamlConfiguration.loadConfiguration(visitsFile);
+        YamlConfiguration visitsConfig = readVisitsFile(visitsFile);
         ConfigurationSection visitsSection = visitsConfig.getConfigurationSection("visits");
         if (visitsSection == null) {
             return;
@@ -107,7 +129,7 @@ public class WarpVisitManager {
             return;
         }
         dirty.set(false);
-        YamlConfiguration config = new YamlConfiguration();
+        YamlConfiguration config = visitsYaml();
         ConfigurationSection visitsSection = config.createSection("visits");
 
         visitCounts.forEach((ownerUuid, warpMap) -> {
