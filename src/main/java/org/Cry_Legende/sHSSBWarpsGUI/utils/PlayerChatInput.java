@@ -2,7 +2,6 @@ package org.Cry_Legende.sHSSBWarpsGUI.utils;
 
 import com.bgsoftware.superiorskyblock.api.island.Island;
 import com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp;
-import io.papermc.paper.event.player.AsyncChatEvent;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
 import org.Cry_Legende.sHSSBWarpsGUI.config.ConfigManager;
 import org.bukkit.Bukkit;
@@ -10,6 +9,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.util.ArrayList;
@@ -70,16 +70,21 @@ public class PlayerChatInput implements Listener {
         pendingActions.remove(event.getPlayer().getUniqueId());
     }
 
+    /**
+     * Saisie prise sur {@link AsyncPlayerChatEvent} en LOWEST : Paper le lance avant l'évènement de chat moderne, donc le
+     * texte tapé passe avant le mute (Essentials, LiteBans), le chat d'île, les régions WorldGuard, les relais vers
+     * Discord et SHChatControl ; il n'est jamais avalé, détourné ni vu par eux.
+     */
+    @SuppressWarnings("deprecation") // l'évènement moderne passe après tous les écouteurs de l'ancien
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-    public void onPlayerChat(AsyncChatEvent event) {
+    public void onPlayerChat(AsyncPlayerChatEvent event) {
         Player player = event.getPlayer();
         UUID playerId = player.getUniqueId();
 
         PendingWarpActionInfo actionInfo = pendingActions.get(playerId);
         if (actionInfo != null) {
             event.setCancelled(true);
-            // le texte comme le joueur l'a tapé, codes & compris : message() est déjà passé par la décoration du chat des autres plugins
-            String input = event.signedMessage().message();
+            String input = event.getMessage();
 
             Bukkit.getScheduler().runTask(plugin, () -> {
                 ConfigManager cfgMgr = plugin.getConfigManager();
