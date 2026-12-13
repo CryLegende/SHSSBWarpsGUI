@@ -60,7 +60,7 @@ Chaque fenêtre porte un jeton secret à usage unique, valable `dialogues.expira
 ## Dépendances
 
 - Obligatoires : `SuperiorSkyblock2`, `Vault`
-- Optionnelles : `PlaceholderAPI`, `ViaVersion`, `SHSkins` (skin des têtes de joueurs), `SHSkyBridge` (warps d'îles hébergées par un autre serveur)
+- Optionnelles : `PlaceholderAPI`, `ViaVersion`, `SHSkins` (skin des têtes de joueurs)
 
 ## Commandes
 

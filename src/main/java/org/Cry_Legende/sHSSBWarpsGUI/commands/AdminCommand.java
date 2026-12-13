@@ -18,7 +18,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
-/** /shssbwarpsgui (anciens noms : /swgadmin, /shssbwarps) : reload, import et featured. */
+/** /shssbwarpsgui (anciens noms : /swgadmin, /shssbwarps) : reload et featured. */
 public class AdminCommand implements CommandExecutor, TabCompleter {
 
     private static final List<String> SUBS = List.of("reload", "featured");

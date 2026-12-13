@@ -9,7 +9,6 @@ depend: [SuperiorSkyblock2, Vault] # PlaceholderAPI est une dépendance optionne
 softdepend:
   - PlaceholderAPI
   - ViaVersion
-  - SHSkyBridge
   - SHSkins
 
 commands:
@@ -17,7 +16,7 @@ commands:
   # de SuperiorSkyblock2, interceptées par le plugin.
   shssbwarpsgui:
     description: Administration de SHSSBWarpsGUI.
-    usage: "/shssbwarpsgui <reload|import|featured>"
+    usage: "/shssbwarpsgui <reload|featured>"
     aliases: [swgadmin, shssbwarps]
 
 permissions:
@@ -37,7 +36,7 @@ permissions:
     description: Changer l'icône ou le nom d'un warp de son île avec /is editwarp.
     default: true
   shssbwarpsgui.admin:
-    description: Toutes les sous-commandes de /shssbwarpsgui (reload, import, featured).
+    description: Toutes les sous-commandes de /shssbwarpsgui (reload, featured).
     default: op
     children:
       shssbwarpsgui.admin.reload: true

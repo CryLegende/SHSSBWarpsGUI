@@ -5,7 +5,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Données vues mortes et heure de la première fois. Une donnée n'est retirée que vue morte deux fois, à au moins
- * {@code graceMillis} d'écart : un état passager (île pas encore chargée, tout juste créée sur un autre serveur) n'efface
+ * {@code graceMillis} d'écart : un état passager (île pas encore chargée, tout juste créée) n'efface
  * rien. Utilisable depuis plusieurs fils.
  */
 final class DeadSince {

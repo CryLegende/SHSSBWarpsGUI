@@ -24,7 +24,6 @@
 #   shssbwarpsgui.warp.edit            Éditer ses warps (par défaut : tous les joueurs).
 #   shssbwarpsgui.admin                Toutes les sous-commandes de /shssbwarpsgui (par défaut : op).
 #   shssbwarpsgui.admin.reload         reload (par défaut : op).
-#   shssbwarpsgui.admin.import         import (par défaut : op).
 #   shssbwarpsgui.admin.featured       featured (par défaut : op).
 #   shssbwarpsgui.admin.editothers     Voir et gérer les warps (privés compris) d'une autre île (par défaut : op).
 #   shssbwarpsgui.admin.featureothers  Mettre en avant le warp d'un autre joueur (par défaut : op).

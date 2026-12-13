@@ -188,7 +188,7 @@ public class FavoritesManager {
         return true;
     }
 
-    /** Retire ce chef d'île de la mémoire seulement (annonce d'un autre serveur, qui a déjà écrit en base). */
+    /** Retire ce chef d'île de la mémoire seulement (la base est déjà à jour). */
     public synchronized boolean dropTarget(UUID target) {
         boolean changed = false;
         Iterator<Map.Entry<UUID, List<UUID>>> it = favorites.entrySet().iterator();
