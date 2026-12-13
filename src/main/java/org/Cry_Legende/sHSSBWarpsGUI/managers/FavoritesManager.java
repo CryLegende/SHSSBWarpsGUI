@@ -31,20 +31,6 @@ import java.util.logging.Level;
  */
 public class FavoritesManager {
 
-    /** Mode réseau : les favoris sont écrits un par un dans la base commune au lieu du fichier. */
-    public interface Sink {
-
-        void added(UUID viewer, UUID target);
-
-        void removed(UUID viewer, UUID target);
-
-        /** Plus aucun joueur ne garde ce chef d'île en favori (base, et mémoire des autres serveurs). */
-        void purged(UUID target);
-
-        /** L'île a changé de chef : l'ancien chef devient le nouveau dans les favoris de tous (base, autres serveurs). */
-        void replaced(UUID oldTarget, UUID newTarget);
-    }
-
     /** Résultat d'un shift-clic sur une tête du menu. */
     public enum Toggle {ADDED, REMOVED, FULL}
 
@@ -54,7 +40,6 @@ public class FavoritesManager {
     private final Object fileLock = new Object();
     private long version;
     private long written;
-    private volatile Sink sink;
 
     public FavoritesManager(SHSSBWarpsGUI plugin) {
         this.plugin = plugin;
@@ -93,35 +78,6 @@ public class FavoritesManager {
         }
     }
 
-    /**
-     * Passe en mode réseau : le fichier n'est plus écrit et la mémoire se vide, les favoris d'un joueur sont relus en
-     * base à son arrivée (voir {@link #replace}).
-     */
-    public synchronized void setSink(Sink sink) {
-        this.sink = sink;
-        favorites.clear();
-    }
-
-    /** Favoris d'un joueur tels que la base les donne. */
-    public synchronized void replace(UUID viewer, Collection<UUID> targets) {
-        List<UUID> list = new ArrayList<>();
-        for (UUID target : targets) {
-            if (!list.contains(target)) {
-                list.add(target);
-            }
-        }
-        if (list.isEmpty()) {
-            favorites.remove(viewer);
-        } else {
-            favorites.put(viewer, list);
-        }
-    }
-
-    /** Oublie les favoris d'un joueur parti (mode réseau). */
-    public synchronized void forget(UUID viewer) {
-        favorites.remove(viewer);
-    }
-
     /** Copie des favoris du joueur, dans l'ordre où il les a ajoutés. */
     public synchronized List<UUID> getFavorites(UUID viewer) {
         List<UUID> list = favorites.get(viewer);
@@ -133,7 +89,7 @@ public class FavoritesManager {
         return list != null && list.contains(target);
     }
 
-    /** Tous les chefs d'île gardés en favori par au moins un joueur en mémoire (tous les joueurs hors mode réseau). */
+    /** Tous les chefs d'île gardés en favori par au moins un joueur. */
     public synchronized Set<UUID> targets() {
         Set<UUID> all = new HashSet<>();
         for (List<UUID> list : favorites.values()) {
@@ -163,14 +119,7 @@ public class FavoritesManager {
                 result = Toggle.ADDED;
             }
         }
-        Sink network = sink;
-        if (network == null) {
-            saveAsync();
-        } else if (result == Toggle.ADDED) {
-            network.added(viewer, target);
-        } else {
-            network.removed(viewer, target);
-        }
+        saveAsync();
         return result;
     }
 
@@ -188,15 +137,11 @@ public class FavoritesManager {
     }
 
     /**
-     * Retire ce chef d'île des favoris de tous les joueurs : fichier, ou base et mémoire de tous les serveurs en mode
-     * réseau (les joueurs hors ligne n'y sont pas en mémoire).
+     * Retire ce chef d'île des favoris de tous les joueurs.
      */
     public void purgeTarget(UUID target) {
         boolean changed = dropTarget(target);
-        Sink network = sink;
-        if (network != null) {
-            network.purged(target);
-        } else if (changed) {
+        if (changed) {
             saveAsync();
         }
     }
@@ -208,15 +153,12 @@ public class FavoritesManager {
      */
     public void replaceTarget(UUID oldTarget, UUID newTarget) {
         boolean changed = swapTarget(oldTarget, newTarget);
-        Sink network = sink;
-        if (network != null) {
-            network.replaced(oldTarget, newTarget);
-        } else if (changed) {
+        if (changed) {
             saveAsync();
         }
     }
 
-    /** {@link #replaceTarget} dans la mémoire seulement (annonce d'un autre serveur, qui a déjà écrit en base). */
+    /** {@link #replaceTarget} dans la mémoire seulement. */
     public synchronized boolean swapTarget(UUID oldTarget, UUID newTarget) {
         boolean changed = false;
         Iterator<Map.Entry<UUID, List<UUID>>> it = favorites.entrySet().iterator();
@@ -262,11 +204,8 @@ public class FavoritesManager {
         return changed;
     }
 
-    /** Écrit le fichier tout de suite (arrêt du plugin). Rien hors mode fichier. */
+    /** Écrit le fichier tout de suite (arrêt du plugin). */
     public void saveFavorites() {
-        if (sink != null) {
-            return;
-        }
         Snapshot snapshot = snapshot();
         write(snapshot);
     }

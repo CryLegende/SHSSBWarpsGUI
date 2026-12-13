@@ -8,7 +8,6 @@ import com.bgsoftware.superiorskyblock.api.events.IslandTransferEvent;
 import com.bgsoftware.superiorskyblock.api.island.Island;
 import com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
-import org.Cry_Legende.sHSSBWarpsGUI.network.NetworkWarps;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.WarpRules;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -27,9 +26,8 @@ import java.util.UUID;
  *   <li>tout de suite après une action faite sur ce serveur : warp supprimé ou rendu privé, île dissoute, par le menu du
  *       plugin comme par SuperiorSkyblock2. Un warp renommé garde ses visites et sa mise en avant ; une île cédée garde
  *       ses favoris, ses visites et sa mise en avant, qui passent au nouveau chef ;</li>
- *   <li>sinon à l'ouverture du menu et par un passage toutes les dix minutes, à deux conditions : la donnée est vue
- *       morte deux fois à au moins deux minutes d'écart, et ce serveur connaît toutes les îles (seul, ou en réseau avec
- *       SHSkyBridge). Une île pas encore chargée, ou tout juste créée sur un autre serveur, n'efface donc rien.</li>
+ *   <li>sinon à l'ouverture du menu et par un passage toutes les dix minutes, à condition que la donnée soit vue
+ *       morte deux fois à au moins deux minutes d'écart : une île pas encore chargée n'efface donc rien.</li>
  * </ul>
  */
 public final class WarpCleanup implements Listener {
@@ -129,27 +127,12 @@ public final class WarpCleanup implements Listener {
 
     /** Vrai si la donnée a déjà été vue morte il y a au moins {@link #GRACE_MILLIS} ; sinon note l'heure. */
     private boolean deadLongEnough(String key) {
-        return knowsAllIslands() && deadSince.seenDead(key, System.currentTimeMillis());
-    }
-
-    /** Seul, ce serveur a toutes les îles ; en réseau, seulement avec SHSkyBridge, qui garde celles des autres en mémoire. */
-    private boolean knowsAllIslands() {
-        NetworkWarps network = plugin.getNetwork();
-        return network == null || network.sharesIslands();
+        return deadSince.seenDead(key, System.currentTimeMillis());
     }
 
     private void sweep() {
         deadSince.prune(System.currentTimeMillis(), FORGET_MILLIS);
-        if (!knowsAllIslands()) {
-            return;
-        }
-        NetworkWarps network = plugin.getNetwork();
-        if (network == null) {
-            plugin.getFavoritesManager().targets().forEach(this::considerFavorite);
-        } else {
-            // les joueurs hors ligne n'ont leurs favoris qu'en base
-            network.favoriteTargets(targets -> targets.forEach(this::considerFavorite));
-        }
+        plugin.getFavoritesManager().targets().forEach(this::considerFavorite);
         plugin.getWarpVisitManager().entries().forEach(this::considerVisits);
     }
 

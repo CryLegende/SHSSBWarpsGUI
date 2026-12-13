@@ -442,7 +442,7 @@ public class GuiListener implements Listener {
         }
 
         player.closeInventory();
-        plugin.warpTo(sPlayer, island, targetWarp, () -> {
+        plugin.warpHere(sPlayer, island, targetWarp, () -> {
             plugin.getWarpVisitManager().incrementVisitCount(player, targetWarp);
             cfgMgr.play(player, "teleportation");
         });

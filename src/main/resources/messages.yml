@@ -1,7 +1,6 @@
 # Messages de SHSSBWarpsGUI, codes couleur &. Chaque section garde le chemin qu'elle avait dans config.yml. Les textes
-# des menus (titres, noms et descriptions des objets) restent dans config.yml avec leur disposition ; les textes du mode
-# réseau sont dans config.yml, section reseau. Les messages du chat ne passent pas par PlaceholderAPI : ils contiennent
-# souvent un nom de warp ou un texte tapé par un joueur.
+# des menus (titres, noms et descriptions des objets) restent dans config.yml avec leur disposition. Les messages du chat
+# ne passent pas par PlaceholderAPI : ils contiennent souvent un nom de warp ou un texte tapé par un joueur.
 #
 # Placeholders courants : %warp_name% nom du warp, %owner_name% propriétaire, %time% secondes, %cost% prix,
 # %duration% durée, %feature_expiry_date% échéance, %max_lines% lignes maximales de la description, %max_length%
@@ -20,9 +19,6 @@ messages:
   no-island: "&7&l« &c&lSH &8&l» &7Vous n'avez &cpas d'île&7."
   not-your-warp: "&7&l« &c&lSH &8&l» &7Le warp &c%warp_name% &7ne vous appartient pas."
   generic-error: "&7&l« &c&lSH &8&l» &7Une &cerreur &7est survenue, recommencez l'action."
-  teleporting: "&7&l« &a&lSH &8&l» &7Téléportation vers &a%warp_name%&7."
-  # délai avant d'être envoyé vers une île hébergée par un autre serveur (mode réseau) ; ailleurs, c'est celui de SuperiorSkyblock2
-  teleport-warmup: "&7&l« &6&lSH &8&l» &7Téléportation dans &6%time% seconde(s)&7, ne bougez pas."
   action-cancelled: "&7&l« &e&lSH &8&l» &7Action &eannulée&7."
   pending-input-action-cancelled: "&7&l« &e&lSH &8&l» &7Saisie en attente &eannulée&7."
   max-lore-lines-reached: "&7&l« &c&lSH &8&l» &7La description a déjà &c%max_lines% lignes&7, le maximum."
@@ -30,7 +26,7 @@ messages:
   instruction-seticon: "&7&l« &e&lSH &8&l» &7Prenez en main l'objet de la nouvelle icône,\n&7puis tapez &e/is editwarp %warp_name% confirmicon&7."
   instruction-setdesc: "&7&l« &e&lSH &8&l» &7Tapez la description du warp dans le chat.\n&7Une ligne par message, &e%max_lines% lignes &7au plus.\n&afin &7enregistre, &eclear &7efface tout, &cannuler &7arrête."
   usage: "&7&l« &e&lSH &8&l» &7Tapez &e/shssbwarpsgui <{commands}>&7."
-  reloaded: "&7&l« &a&lSH &8&l» &7Configuration &arechargée&7.\n&7La section &areseau &7demande un redémarrage."
+  reloaded: "&7&l« &a&lSH &8&l» &7Configuration &arechargée&7."
   reload-failed: "&7&l« &c&lSH &8&l» &c{file} &7est illisible, rien n'est rechargé.\n&c{error}"
   featured-header: "&7&l« &e&lSH &8&l» &e{count} &7warps mis en avant."
   featured-line: "&8• &e{warp} &7de &f{owner} &8(&7{expiry}&8)"

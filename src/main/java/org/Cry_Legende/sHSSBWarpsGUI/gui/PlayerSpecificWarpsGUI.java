@@ -75,7 +75,7 @@ public class PlayerSpecificWarpsGUI extends BaseGUI {
                 if (memberPlayer != null) {
                     return viewer.canSee(memberPlayer);
                 }
-                return plugin.isRemoteOnline(member.getUniqueId());
+                return false;
             }).count();
 
             customPlaceholders.put("%island_members_online%", String.valueOf(onlineMembers));

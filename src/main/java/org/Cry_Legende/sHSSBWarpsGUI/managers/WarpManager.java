@@ -124,8 +124,7 @@ public class WarpManager {
             List<IslandWarp> accessibleWarps = entry.warps();
             boolean isAnyWarpFeatured = accessibleWarps.stream()
                 .anyMatch(w -> fwm.isFeatured(entry.ownerId(), w.getName()));
-            // en ligne ici ou, avec SHNetwork, sur un autre serveur du réseau (présence tenue en mémoire)
-            boolean online = owner.isOnline() || plugin.isRemoteOnline(entry.ownerId());
+            boolean online = owner.isOnline();
             playerDataList.add(new PlayerWarpData(owner, entry.ownerName(), accessibleWarps, online, isAnyWarpFeatured));
         }
         return playerDataList;

@@ -55,7 +55,7 @@ public class IslandCommand {
             ChatUtils.sendMessage(player, cfg.msgNoPermissionCommand);
             return;
         }
-        // SuperiorSkyblock2 connaît tous les joueurs (ceux des autres serveurs compris en réseau) : rien n'est lu sur le disque
+        // SuperiorSkyblock2 connaît tous les joueurs : rien n'est lu sur le disque
         SuperiorPlayer target = SuperiorSkyblockAPI.getPlayers().getSuperiorPlayer(args[0]);
         if (target == null) {
             String key = Bukkit.getOfflinePlayerIfCached(args[0]) == null ? "messages.player-never-played" : "messages.player-no-island";
@@ -99,7 +99,7 @@ public class IslandCommand {
             return;
         }
         // téléportation de SuperiorSkyblock2 : son délai, annulé si le joueur bouge, puis le son d'arrivée
-        plugin.warpTo(sPlayer, island, targetWarp, () -> cfg.play(player, "teleportation"));
+        plugin.warpHere(sPlayer, island, targetWarp, () -> cfg.play(player, "teleportation"));
     }
 
     /** /is editwarp &lt;warp&gt; confirmicon|rename &lt;nom&gt;. */
@@ -152,12 +152,6 @@ public class IslandCommand {
                 .map(Player::getName)
                 .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(input))
                 .collect(Collectors.toList());
-            // joueurs des autres serveurs (vide sans SHNetwork)
-            for (String name : plugin.remoteOnlineNames()) {
-                if (name.toLowerCase(Locale.ROOT).startsWith(input) && !names.contains(name)) {
-                    names.add(name);
-                }
-            }
             return names;
         }
         return Collections.emptyList();

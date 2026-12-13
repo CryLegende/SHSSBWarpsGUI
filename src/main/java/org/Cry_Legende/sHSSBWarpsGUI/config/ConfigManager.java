@@ -65,8 +65,6 @@ public class ConfigManager {
     public String msgNoIsland;
     public String msgNotYourWarp;
     public String msgGenericError;
-    public String msgTeleporting;
-    public String msgTeleportWarmup;
     public String msgActionCancelled;
     public String msgPendingInputActionCancelled;
     public String msgMaxLoreLinesReached;
@@ -151,8 +149,6 @@ public class ConfigManager {
         instructionRename = text("messages.instruction-rename");
         instructionSetIcon = text("messages.instruction-seticon");
         instructionSetDesc = text("messages.instruction-setdesc");
-        msgTeleporting = text("messages.teleporting");
-        msgTeleportWarmup = text("messages.teleport-warmup");
         msgActionCancelled = text("messages.action-cancelled");
         msgPendingInputActionCancelled = text("messages.pending-input-action-cancelled");
         msgMaxLoreLinesReached = text("messages.max-lore-lines-reached");

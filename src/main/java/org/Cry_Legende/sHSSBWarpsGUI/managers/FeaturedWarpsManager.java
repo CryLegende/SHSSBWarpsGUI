@@ -19,31 +19,10 @@ import java.util.stream.Collectors;
 
 public class FeaturedWarpsManager {
 
-    /** Mode réseau : les mises en avant sont écrites dans la base commune au lieu du fichier. */
-    public interface Sink {
-
-        void saved(UUID ownerUUID, String warpName, long expiryTimestamp);
-
-        void removed(UUID ownerUUID, String warpName);
-
-        /** Le warp a été renommé : sa mise en avant suit son nouveau nom. */
-        void renamed(UUID ownerUUID, String oldName, String newName);
-
-        /** L'île a changé de chef : ses mises en avant passent au nouveau chef, avec leur échéance. */
-        void ownerChanged(UUID oldOwner, UUID newOwner);
-
-        /** Une mise en avant est échue : un seul serveur la retire de la base et prévient le propriétaire. */
-        void expired(FeaturedWarpEntry entry);
-
-        /** Relit les mises en avant en base. */
-        void reload();
-    }
-
     private final SHSSBWarpsGUI plugin;
     private final File featuredWarpsFile;
     private final Set<FeaturedWarpEntry> featuredWarps = ConcurrentHashMap.newKeySet();
     private BukkitTask expiryCheckTask;
-    private volatile Sink sink;
     // écriture du fichier : une copie à la fois, la plus récente gagne toujours
     private final Object fileLock = new Object();
     private long version;
@@ -106,34 +85,7 @@ public class FeaturedWarpsManager {
         startExpiryCheckTask();
     }
 
-    /** Passe en mode réseau : le fichier n'est plus lu ni écrit, les mises en avant viennent de la base. */
-    public void setSink(Sink sink) {
-        this.sink = sink;
-    }
-
-    /**
-     * Remplace les mises en avant par celles de la base, échues comprises (la tâche d'expiration les retire une fois
-     * pour tout le réseau). Peut être appelée hors du fil principal.
-     */
-    public void replaceAll(Collection<FeaturedWarpEntry> fresh) {
-        Set<FeaturedWarpEntry> wanted = new HashSet<>(fresh);
-        featuredWarps.removeIf(entry -> !wanted.contains(entry));
-        for (FeaturedWarpEntry entry : wanted) {
-            FeaturedWarpEntry known = findEntry(entry.ownerUUID, entry.warpName);
-            if (known == null) {
-                featuredWarps.add(entry);
-            } else {
-                known.expiryTimestamp = entry.expiryTimestamp;
-            }
-        }
-    }
-
     public void loadFeaturedWarps() {
-        Sink network = sink;
-        if (network != null) {
-            network.reload();
-            return;
-        }
         featuredWarps.clear();
         if (!featuredWarpsFile.isFile()) {
             return;
@@ -146,19 +98,13 @@ public class FeaturedWarpsManager {
             .forEach(featuredWarps::add);
     }
 
-    /** Écrit le fichier tout de suite (arrêt du plugin). Rien en mode réseau. */
+    /** Écrit le fichier tout de suite (arrêt du plugin). */
     public void saveFeaturedWarps() {
-        if (sink != null) {
-            return;
-        }
         write(snapshot());
     }
 
     /** Écrit le fichier hors du fil principal : une mise en avant est payée, elle ne doit jamais se perdre. */
     private void saveAsync() {
-        if (sink != null) {
-            return;
-        }
         Snapshot snapshot = snapshot();
         try {
             plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> write(snapshot));
@@ -232,24 +178,14 @@ public class FeaturedWarpsManager {
             featuredWarps.add(new FeaturedWarpEntry(ownerUUID, warpName, expiryTimestamp));
             plugin.getLogger().info("Warp mis en avant : " + warpName + " de " + ownerUUID + ".");
         }
-        Sink network = sink;
-        if (network == null) {
-            saveAsync();
-        } else {
-            network.saved(ownerUUID, existingEntry != null ? existingEntry.warpName : warpName, expiryTimestamp);
-        }
+        saveAsync();
     }
 
     public void removeFeaturedWarp(UUID ownerUUID, String warpName) {
         boolean removed = featuredWarps.removeIf(entry -> entry.ownerUUID.equals(ownerUUID) && entry.warpName.equalsIgnoreCase(warpName));
         if (removed) {
             plugin.getLogger().info("Mise en avant retirée : warp " + warpName + " de " + ownerUUID + ".");
-            Sink network = sink;
-            if (network == null) {
-                saveAsync();
-            } else {
-                network.removed(ownerUUID, warpName);
-            }
+            saveAsync();
         }
     }
 
@@ -264,10 +200,7 @@ public class FeaturedWarpsManager {
                 && (e.warpName.equalsIgnoreCase(oldName) || e.warpName.equalsIgnoreCase(newName)));
             featuredWarps.add(new FeaturedWarpEntry(ownerUUID, newName, entry.expiryTimestamp));
         }
-        Sink network = sink;
-        if (network != null) {
-            network.renamed(ownerUUID, oldName, newName);
-        } else if (entry != null) {
+        if (entry != null) {
             saveAsync();
         }
     }
@@ -290,10 +223,7 @@ public class FeaturedWarpsManager {
                 }
             }
         }
-        Sink network = sink;
-        if (network != null) {
-            network.ownerChanged(oldOwner, newOwner);
-        } else if (hadOld) {
+        if (hadOld) {
             saveAsync();
         }
     }
@@ -372,12 +302,7 @@ public class FeaturedWarpsManager {
                 // une mise en avant renouvelée entre-temps (même entrée, échéance prolongée) n'est pas retirée
                 if (entry.isExpired() && featuredWarps.removeIf(e -> e == entry && e.isExpired())) {
                     changed = true;
-                    Sink network = sink;
-                    if (network == null) {
-                        notifyExpired(entry.ownerUUID, entry.warpName, true);
-                    } else {
-                        network.expired(entry);
-                    }
+                    notifyExpired(entry.ownerUUID, entry.warpName, true);
                 }
             }
             if (changed) {

@@ -22,10 +22,10 @@ Utilisé sur : **Opale**.
 
 `/is warps` montre une tête par chef d'île qui a au moins un warp public : les warps mis en avant d'abord, puis les chefs en ligne, puis les plus visités. Un **Shift-Clic** sur une tête ajoute le joueur aux favoris, ou l'en retire ; le menu reste ouvert, à la même page, et la ligne des favoris (en haut) se met à jour.
 
-Seuls les favoris montrés par la liste comptent dans la limite (`favorites.max-count`). Un favori dont le chef n'a plus aucun warp public disparaît des données de tout le monde (fichier, et base en mode réseau) :
+Seuls les favoris montrés par la liste comptent dans la limite (`favorites.max-count`). Un favori dont le chef n'a plus aucun warp public disparaît des données de tout le monde (fichier) :
 
 - tout de suite quand le dernier warp public est supprimé ou rendu privé, ou quand l'île est dissoute, par le menu du plugin comme par les commandes et menus de SuperiorSkyblock2 ;
-- sinon à l'ouverture du menu et par un passage toutes les dix minutes, seulement s'il est vu mort deux fois à au moins deux minutes d'écart, et seulement quand le serveur connaît toutes les îles (seul, ou en réseau avec SHSkyBridge) : une île pas encore chargée, ou tout juste créée sur un autre serveur, n'efface rien.
+- sinon à l'ouverture du menu et par un passage toutes les dix minutes, seulement s'il est vu mort deux fois à au moins deux minutes d'écart: une île pas encore chargée n'efface rien.
 
 Un warp renommé garde ses visites et sa mise en avant ; le compteur d'un warp supprimé disparaît. Une île cédée à un autre chef (commande, menu ou staff de SuperiorSkyblock2) garde tout : dans les favoris de chaque joueur, l'ancien chef devient le nouveau à la même place (un joueur qui avait les deux en garde un, le nouveau chef ne garde pas sa propre île), et les visites et les mises en avant payées passent au nouveau chef avec leur échéance.
 
@@ -57,33 +57,10 @@ Chaque fenêtre porte un jeton secret à usage unique, valable `dialogues.expira
 
 - **Rendu des fenêtres** : le titre est la première ligne du texte (la barre de titre ne garde que l'icône d'avertissement du client) et le joueur est aveuglé (effet Cécité) tant que la fenêtre est affichée, le texte se lit sur fond noir. L'effet est retiré dès que le joueur clique un bouton du dialogue, sinon dès qu'il tourne la caméra, se déplace ou ouvre un inventaire ; un joueur déjà aveugle pour une autre raison n'est pas touché. Option `aveugler-pendant-dialogues` (`true` par défaut).
 
-### Mode réseau (plusieurs serveurs Opale)
-
-Avec [SHNetwork](https://github.com/CryLegende/SHNetwork) et `reseau.actif: true` (valeur par défaut), les favoris, les compteurs de visites et les warps mis en avant sont dans la base commune et un joueur retrouve les mêmes favoris, les mêmes compteurs et les mêmes warps mis en avant sur tous les serveurs. Sans SHNetwork, ou avec `actif: false`, ces données restent dans `favorites.yml`, `warp_visits.yml` et `featured_warps.yml`, et aucune connexion à la base n'est ouverte.
-
-| Donnée | Fichier local | Table commune | Fonctionnement |
-|---|---|---|---|
-| Favoris d'un joueur | `favorites.yml` | `shssbwarps_favorites` (viewer, target) | une ligne ajoutée ou retirée à chaque clic ; relus à l'arrivée du joueur, une fois que le serveur de départ a fini d'écrire (barrière de SHNetwork) ; un chef sans warp public est retiré de toutes les lignes, une île cédée y passe au nouveau chef, et la mémoire des autres serveurs suit par un message |
-| Visites d'un warp | `warp_visits.yml` | `shssbwarps_visits` (owner, warp, visits) | `visits = visits + 1` à chaque visite : deux serveurs qui comptent en même temps ne perdent rien ; le délai entre deux visites du même joueur reste propre à chaque serveur ; le compteur suit un warp renommé |
-| Warps mis en avant | `featured_warps.yml` | `shssbwarps_featured` (owner, warp, warp_name, expiry) | écrits à la mise en avant, relus par les autres serveurs dès l'annonce du changement ; une mise en avant échue est retirée une seule fois pour tout le réseau (la suppression de la ligne désigne le serveur qui prévient le propriétaire, où qu'il soit) |
-
-Les menus ne lisent jamais la base : compteurs et mises en avant sont gardés en mémoire et relus toutes les `reseau.rafraichissement-secondes` secondes, hors du fil principal ; les écritures partent sur un fil à part.
-
-Ce qui change aussi en réseau :
-
-- **Statut « En Ligne »** : un propriétaire connecté sur un autre serveur est « En Ligne » dans la liste des warps et compté dans « Membres en ligne » ; la liste met en tête les propriétaires en ligne sur tout le réseau. Un joueur invisible n'est masqué que sur son propre serveur (l'invisibilité d'un joueur d'un autre serveur n'est pas connue).
-- **`/is warps <pseudo>`** reconnaît un joueur qui n'a joué que sur un autre serveur (SuperiorSkyblock2 connaît tous les joueurs) et la complétion propose les joueurs de tout le réseau.
-- **Liste des warps** : avec [SHSkyBridge](https://github.com/CryLegende/SHSkyBridge), chaque serveur connaît toutes les îles et tous leurs warps : la liste est celle du réseau entier sans rien lire d'autre.
-- **Téléportation à un warp d'une île hébergée par un autre serveur** : après le délai de téléportation de SuperiorSkyblock2 (annulé si le joueur bouge), le joueur est envoyé sur le serveur de l'île, à l'emplacement du warp, après les contrôles habituels (warp privé, île verrouillée, joueur banni). Le plugin ne passe pas par `Island#warpPlayer` pour ces îles : SuperiorSkyblock2 y vérifie que le bloc du warp est sûr dans la copie du monde de ce serveur, qui est périmée, et avec `delete-unsafe-warps: true` il supprimerait le warp pour tout le réseau. L'hôte d'une île est lu dans la table `island_host` de SHSkyBridge ; une île sans ligne est chez `reseau.hote-par-defaut`, ou, s'il est vide, chez `hote-par-defaut` de SHSkyBridge. Sans SHSkyBridge, c'est la téléportation de SuperiorSkyblock2.
-
-`/shssbwarpsgui import` (permission `shssbwarpsgui.admin.import`) copie une fois `favorites.yml`, `warp_visits.yml` et `featured_warps.yml` dans la base, sans rien écraser (un favori déjà là reste, un compteur garde le plus grand total, une mise en avant l'échéance la plus tardive) ; elle peut être relancée. À faire à l'activation du mode réseau : en mode réseau, les fichiers ne sont pas lus.
-
-L'utilisateur MariaDB de `reseau.base-de-donnees` doit pouvoir créer les trois tables (ou elles existent déjà) et lire `island_host`.
-
 ## Dépendances
 
 - Obligatoires : `SuperiorSkyblock2`, `Vault`
-- Optionnelles : `PlaceholderAPI`, `ViaVersion`, `SHSkins` (skin des têtes de joueurs), `SHNetwork` (mode réseau), `SHSkyBridge` (warps d'îles hébergées par un autre serveur)
+- Optionnelles : `PlaceholderAPI`, `ViaVersion`, `SHSkins` (skin des têtes de joueurs), `SHSkyBridge` (warps d'îles hébergées par un autre serveur)
 
 ## Commandes
 
@@ -99,8 +76,7 @@ Administration :
 
 | Commande | Alias | Description | Permission |
 |---|---|---|---|
-| `/shssbwarpsgui reload` | `/swgadmin`, `/shssbwarps` | Recharge `config.yml` et `messages.yml` ; si un fichier est illisible, l'ancienne configuration reste active. Ne touche ni aux favoris, ni aux visites, ni aux warps mis en avant. La section `reseau` demande un redémarrage. | `shssbwarpsgui.admin.reload` |
-| `/shssbwarpsgui import` | `/swgadmin`, `/shssbwarps` | Avec SHNetwork : copie les fichiers dans la base du réseau. | `shssbwarpsgui.admin.import` |
+| `/shssbwarpsgui reload` | `/swgadmin`, `/shssbwarps` | Recharge `config.yml` et `messages.yml` ; si un fichier est illisible, l'ancienne configuration reste active. Ne touche ni aux favoris, ni aux visites, ni aux warps mis en avant. | `shssbwarpsgui.admin.reload` |
 | `/shssbwarpsgui featured` | `/swgadmin`, `/shssbwarps` | Liste les warps mis en avant avec leur propriétaire et leur échéance. | `shssbwarpsgui.admin.featured` |
 
 Les sous-commandes d'administration marchent aussi depuis la console. Le bouton retour des warps d'un joueur ouverts par `/is warp`, `/is warps <joueur>` ou un classement mène à la liste des warps de tous les joueurs.
@@ -114,9 +90,8 @@ Les sous-commandes d'administration marchent aussi depuis la console. Le bouton 
 | `shssbwarpsgui.warp.self` | Voir les warps de son île avec `/is warp`. | `true` |
 | `shssbwarpsgui.warp.teleport` | Se téléporter à un warp de son île avec `/is warp <nom>`. | `true` |
 | `shssbwarpsgui.warp.edit` | Changer l'icône ou le nom d'un warp de son île avec `/is editwarp`. | `true` |
-| `shssbwarpsgui.admin` | Toutes les sous-commandes de `/shssbwarpsgui` (parent de `admin.reload`, `admin.import`, `admin.featured`). | `op` |
+| `shssbwarpsgui.admin` | Toutes les sous-commandes de `/shssbwarpsgui` (parent de `admin.reload`, `admin.featured`). | `op` |
 | `shssbwarpsgui.admin.reload` | `/shssbwarpsgui reload`. | `op` |
-| `shssbwarpsgui.admin.import` | `/shssbwarpsgui import`. | `op` |
 | `shssbwarpsgui.admin.featured` | `/shssbwarpsgui featured`. | `op` |
 | `shssbwarpsgui.admin.editothers` | Voir et gérer les warps d'une autre île, warps privés compris (menu de gestion). | `op` |
 | `shssbwarpsgui.admin.featureothers` | Mettre en avant ou retirer la mise en avant du warp d'un autre joueur. | `op` |
@@ -127,11 +102,9 @@ Fichiers par défaut, avec des valeurs d'exemple. Cliquez sur un fichier pour l'
 
 <pre>
 plugins/SHSSBWarpsGUI/
-├── <a href="src/main/resources/config.yml">config.yml</a>     résumé des commandes et des permissions, menus, mise en avant, favoris, compteur de visites, dialogues (réglages), mode réseau
+├── <a href="src/main/resources/config.yml">config.yml</a>     résumé des commandes et des permissions, menus, mise en avant, favoris, compteur de visites, dialogues (réglages)
 └── <a href="src/main/resources/messages.yml">messages.yml</a>   tous les textes : messages, gestion d'un warp, favoris, mise en avant, confirmations, textes des dialogues
 </pre>
-
-La section `reseau` (mode réseau, base de données, délais) ne sert qu'avec SHNetwork et demande un redémarrage ; ses textes (import, warp payant) restent dans `config.yml`.
 
 Une option ou un texte qu'une version du plugin apporte est ajouté seul au `config.yml` ou au `messages.yml` du serveur, avec son commentaire, à côté des options voisines ; les valeurs, les commentaires et la mise en page du fichier du serveur ne changent pas (les objets d'exemple des menus ne sont jamais recopiés). Une clé qui manque encore est lue dans le fichier embarqué dans le jar. Quand `messages.yml` n'existe pas encore, il est créé avec les textes des sections de messages de `config.yml` quand elles s'y trouvent.
 

@@ -2,7 +2,6 @@ package org.Cry_Legende.sHSSBWarpsGUI.commands;
 
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.FeaturedWarpsManager.FeaturedWarpEntry;
-import org.Cry_Legende.sHSSBWarpsGUI.network.NetworkWarps;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.ChatUtils;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.PlayerNames;
 import org.bukkit.Bukkit;
@@ -22,7 +21,7 @@ import java.util.Locale;
 /** /shssbwarpsgui (anciens noms : /swgadmin, /shssbwarps) : reload, import et featured. */
 public class AdminCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> SUBS = List.of("reload", "import", "featured");
+    private static final List<String> SUBS = List.of("reload", "featured");
 
     private final SHSSBWarpsGUI plugin;
 
@@ -34,11 +33,10 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         return sender.hasPermission("shssbwarpsgui.admin." + sub);
     }
 
-    /** Sous-commandes que l'expéditeur peut utiliser ; import n'est listée qu'avec le mode réseau. */
+    /** Sous-commandes que l'expéditeur peut utiliser. */
     private List<String> allowed(CommandSender sender) {
         List<String> allowed = new ArrayList<>();
         for (String sub : SUBS) {
-            if (sub.equals("import") && plugin.getNetwork() == null) continue;
             if (can(sender, sub)) allowed.add(sub);
         }
         return allowed;
@@ -53,9 +51,7 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         List<String> allowed = allowed(sender);
-        // import reste accepté sans le mode réseau pour afficher son message d'inactivité
-        boolean importInactive = sub.equals("import") && can(sender, "import") && plugin.getNetwork() == null;
-        if (!allowed.contains(sub) && !importInactive) {
+        if (!allowed.contains(sub)) {
             if (allowed.isEmpty()) {
                 ChatUtils.sendMessage(sender, plugin.getConfigManager().msgNoPermissionCommand);
             } else {
@@ -65,7 +61,6 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         }
         switch (sub) {
             case "reload" -> reload(sender);
-            case "import" -> importFiles(sender);
             default -> featured(sender);
         }
         return true;
@@ -78,15 +73,6 @@ public class AdminCommand implements CommandExecutor, TabCompleter {
         } catch (SHSSBWarpsGUI.ReloadException e) {
             plugin.getLogger().warning(e.getMessage() + " (l'ancienne configuration reste active)");
             ChatUtils.sendMessage(sender, text("reload-failed").replace("{file}", e.file()).replace("{error}", e.detail()));
-        }
-    }
-
-    private void importFiles(CommandSender sender) {
-        NetworkWarps network = plugin.getNetwork();
-        if (network == null) {
-            ChatUtils.sendMessage(sender, plugin.getConfig().getString("reseau.messages.import-inactif"));
-        } else {
-            network.importFiles(sender);
         }
     }
 

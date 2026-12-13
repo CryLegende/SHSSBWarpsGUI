@@ -29,22 +29,6 @@ import java.util.logging.Level;
  */
 public class WarpVisitManager {
 
-    /** Mode réseau : chaque changement passe par la base commune au lieu du fichier. */
-    public interface Sink {
-
-        /** Une visite, ajoutée par incrément atomique. */
-        void counted(UUID owner, String warpKey);
-
-        /** Compteur d'un warp qui n'existe plus. */
-        void removed(UUID owner, String warpKey);
-
-        /** Le compteur suit le warp renommé. */
-        void renamed(UUID owner, String oldKey, String newKey);
-
-        /** L'île a changé de chef : ses compteurs passent au nouveau chef. */
-        void ownerChanged(UUID oldOwner, UUID newOwner);
-    }
-
     /** Un compteur : chef d'île et nom du warp en minuscules. */
     public record Entry(UUID owner, String warpKey) {
     }
@@ -56,7 +40,6 @@ public class WarpVisitManager {
     private final VisitCooldowns cooldowns = new VisitCooldowns();
 
     private final AtomicBoolean dirty = new AtomicBoolean(false);
-    private volatile Sink sink;
 
     public WarpVisitManager(SHSSBWarpsGUI plugin) {
         this.plugin = plugin;
@@ -65,7 +48,7 @@ public class WarpVisitManager {
         startMaintenanceTask();
     }
 
-    /** Clé d'un warp dans les compteurs (et dans la base du réseau). */
+    /** Clé d'un warp dans les compteurs. */
     public static String key(String warpName) {
         return warpName.toLowerCase(Locale.ROOT);
     }
@@ -125,9 +108,6 @@ public class WarpVisitManager {
      * le fichier). Peut être appelée hors du fil principal.
      */
     public synchronized void saveVisits() {
-        if (sink != null) {
-            return;
-        }
         dirty.set(false);
         YamlConfiguration config = visitsYaml();
         ConfigurationSection visitsSection = config.createSection("visits");
@@ -160,22 +140,6 @@ public class WarpVisitManager {
         }, 20L * 300, 20L * 300);
     }
 
-    /** Passe en mode réseau : le fichier n'est plus écrit, les compteurs viennent de la base (voir {@link #replaceAll}). */
-    public void setSink(Sink sink) {
-        this.sink = sink;
-    }
-
-    /** Remplace les compteurs par ceux de la base. Peut être appelée hors du fil principal. */
-    public void replaceAll(Map<UUID, Map<String, Integer>> fresh) {
-        fresh.forEach((owner, warps) -> visitCounts.put(owner, new ConcurrentHashMap<>(warps)));
-        visitCounts.keySet().removeIf(owner -> !fresh.containsKey(owner));
-    }
-
-    /** Total d'un warp tel que la base vient de le rendre après une visite. */
-    public void setVisitCount(UUID ownerUuid, String warpKey, int count) {
-        visitCounts.computeIfAbsent(ownerUuid, k -> new ConcurrentHashMap<>()).put(warpKey, count);
-    }
-
     public int getVisitCount(UUID ownerUuid, String warpName) {
         Map<String, Integer> ownerWarps = visitCounts.get(ownerUuid);
         return ownerWarps == null ? 0 : ownerWarps.getOrDefault(key(warpName), 0);
@@ -197,10 +161,7 @@ public class WarpVisitManager {
             had[0] = warps.remove(warpKey) != null;
             return warps.isEmpty() ? null : warps;
         });
-        Sink network = sink;
-        if (network != null) {
-            network.removed(owner, warpKey);
-        } else if (had[0]) {
+        if (had[0]) {
             dirty.set(true);
         }
     }
@@ -226,10 +187,7 @@ public class WarpVisitManager {
                 changed = warps.remove(newKey) != null;
             }
         }
-        Sink network = sink;
-        if (network != null) {
-            network.renamed(owner, oldKey, newKey);
-        } else if (changed) {
+        if (changed) {
             dirty.set(true);
         }
     }
@@ -246,10 +204,7 @@ public class WarpVisitManager {
         if (moved != null && !moved.isEmpty()) {
             visitCounts.computeIfAbsent(newOwner, k -> new ConcurrentHashMap<>()).putAll(moved);
         }
-        Sink network = sink;
-        if (network != null) {
-            network.ownerChanged(oldOwner, newOwner);
-        } else if (moved != null) {
+        if (moved != null) {
             dirty.set(true);
         }
     }
@@ -286,11 +241,6 @@ public class WarpVisitManager {
             table.merge(warpKey, 1, Integer::sum);
             return table;
         });
-        Sink network = sink;
-        if (network == null) {
-            dirty.set(true);
-        } else {
-            network.counted(ownerUuid, warpKey);
-        }
+        dirty.set(true);
     }
 }
