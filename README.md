@@ -33,7 +33,7 @@ Un warp renommé garde ses visites et sa mise en avant ; le compteur d'un warp s
 
 Un warp privé n'apparaît pas dans la liste et n'est visible et utilisable que par les membres de l'île, comme dans SuperiorSkyblock2 (et par le staff : `shssbwarpsgui.admin.editothers` pour le voir, `superior.admin.bypass` pour s'y téléporter). Les warps d'une île s'ouvrent toujours au nom de son chef, même par un membre (`/is warp`).
 
-Un clic sur un warp passe par la téléportation de SuperiorSkyblock2 : son délai (`warps-warmup`), annulé si le joueur bouge, ses messages et son contrôle de l'emplacement. La visite est comptée quand le joueur arrive au warp (pas s'il annule), au plus une fois par joueur et par warp pendant `visit-counter.cooldown-seconds` ; les membres de l'île ne comptent pas.
+Un clic sur un warp passe par la téléportation de SuperiorSkyblock2 : son délai (`warps-warmup`), annulé si le joueur bouge, ses messages et son contrôle de l'emplacement. Le chunk du warp est d'abord chargé hors du fil principal, puis la téléportation part : ce contrôle ne charge jamais un chunk en faisant attendre le serveur. Pendant le délai, le plugin garde ce chunk chargé jusqu'à la fin ; un joueur déconnecté, une île supprimée ou un warp retiré entre-temps n'est pas téléporté. La visite est comptée quand le joueur arrive au warp (pas s'il annule), au plus une fois par joueur et par warp pendant `visit-counter.cooldown-seconds` ; les membres de l'île ne comptent pas.
 
 La mise en avant payante est refusée pour un warp privé ou supprimé entre-temps. Une icône de warp (`/is editwarp <warp> confirmicon`) garde l'aspect de l'objet en main mais pas son contenu (boîte de shulker, sac, livre) : rien de lourd ne part dans le menu des visiteurs.
 

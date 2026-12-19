@@ -16,9 +16,11 @@ import org.Cry_Legende.sHSSBWarpsGUI.hooks.VaultHook;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.FavoritesManager;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.FeaturedWarpsManager;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpArrivals;
+import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpChunks;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpCleanup;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpManager;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpVisitManager;
+import org.Cry_Legende.sHSSBWarpsGUI.utils.ChatUtils;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.PlayerChatInput;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -47,6 +49,9 @@ public class SHSSBWarpsGUI extends JavaPlugin {
     /** Sections de config.yml dont les clés sont les objets des menus : les exemples du jar n'y sont jamais ajoutés. */
     private static final String[] CONFIG_CONTENTS = {"main-gui.items", "player-warps-gui.items", "manage-warp-gui.items"};
 
+    /** Ticks pendant lesquels le chunk d'un warp reste chargé après la fin du délai de téléportation. */
+    private static final long KEEP_AFTER_WARMUP_TICKS = 100L;
+
     private static SHSSBWarpsGUI instance;
     private ConfigManager configManager;
     // config.yml, avec les réglages du jar en valeurs par défaut
@@ -59,6 +64,7 @@ public class SHSSBWarpsGUI extends JavaPlugin {
     private FavoritesManager favoritesManager;
     private WarpCleanup warpCleanup;
     private WarpArrivals warpArrivals;
+    private WarpChunks warpChunks;
     private VaultHook vaultHook;
     private PAPIHook papiHook;
     private GuiListener guiListenerInstance;
@@ -102,12 +108,14 @@ public class SHSSBWarpsGUI extends JavaPlugin {
         this.warpVisitManager = new WarpVisitManager(this);
         this.warpCleanup = new WarpCleanup(this);
         this.warpArrivals = new WarpArrivals(this);
+        this.warpChunks = new WarpChunks(this);
 
         setupHooks();
         registerCommands();
         registerListeners();
         warpCleanup.start();
         warpArrivals.start();
+        warpChunks.start();
         closeMenus(true);
     }
 
@@ -155,6 +163,9 @@ public class SHSSBWarpsGUI extends JavaPlugin {
         }
         if (warpArrivals != null) {
             warpArrivals.stop();
+        }
+        if (warpChunks != null) {
+            warpChunks.stop();
         }
         if (featuredWarpsManager != null) {
             featuredWarpsManager.saveFeaturedWarps();
@@ -355,15 +366,38 @@ public class SHSSBWarpsGUI extends JavaPlugin {
     /**
      * Téléportation de SuperiorSkyblock2 : prix du warp, délai annulé si le joueur bouge (avec ses messages), contrôle de
      * sécurité de l'emplacement. {@code arrival} est lancé à l'arrivée du joueur au warp.
+     * <p>
+     * Le chunk du warp est chargé avant, hors du fil principal ({@link WarpChunks}) : le contrôle de sécurité le trouve
+     * déjà chargé. Île supprimée ou warp retiré pendant ce chargement : refus, comme au clic.
      */
     public void warpHere(SuperiorPlayer sPlayer, Island island, IslandWarp warp, Runnable arrival) {
         Player player = sPlayer.asPlayer();
-        if (player != null && arrival != null) {
-            Location target = warp.getLocation();
-            long warmup = Math.max(0L, getSuperiorSkyblock().getSettings().getWarpsWarmup());
-            warpArrivals.expect(player, target, warmup + 30_000L, arrival);
+        if (player == null) {
+            island.warpPlayer(sPlayer, warp.getName());
+            return;
         }
-        island.warpPlayer(sPlayer, warp.getName());
+        Location target = warp.getLocation();
+        long warmup = Math.max(0L, getSuperiorSkyblock().getSettings().getWarpsWarmup());
+        // même règle que SuperiorSkyblock2 pour le délai : le chunk doit rester chargé jusqu'à la fin de celui-ci
+        boolean waits = warmup > 0 && !sPlayer.hasBypassModeEnabled() && !sPlayer.hasPermission("superior.admin.bypass.warmup");
+        long keepTicks = waits ? warmup / 50L + KEEP_AFTER_WARMUP_TICKS : 0L;
+        String warpName = warp.getName();
+        warpChunks.whenLoaded(player, target, keepTicks, () -> {
+            if (SuperiorSkyblockAPI.getIslandByUUID(island.getUniqueId()) != island) {
+                ChatUtils.sendMessage(player, configManager.msgIslandNotFound);
+                configManager.play(player, "refus");
+                return;
+            }
+            if (island.getWarp(warpName) == null) {
+                ChatUtils.sendMessage(player, configManager.msgWarpNotFound.replace("%warp_name%", warpName));
+                configManager.play(player, "refus");
+                return;
+            }
+            if (arrival != null) {
+                warpArrivals.expect(player, target, warmup + 30_000L, arrival);
+            }
+            island.warpPlayer(sPlayer, warpName);
+        });
     }
 
     public SuperiorSkyblock getSuperiorSkyblock() {
