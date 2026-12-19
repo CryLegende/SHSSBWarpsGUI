@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.logging.Level;
 
 /**
  * Chunk d'arrivée d'un warp chargé sans bloquer le serveur. Avant de téléporter, SuperiorSkyblock2 lit les blocs de
@@ -103,7 +104,12 @@ public final class WarpChunks implements Listener {
         if (keepTicks > 0 && world.isChunkLoaded(chunkX, chunkZ)) {
             hold(new ChunkRef(world.getUID(), chunkX, chunkZ), world, keepTicks);
         }
-        warp.run();
+        try {
+            warp.run();
+        } catch (RuntimeException e) {
+            // lancé depuis la fin d'un chargement : sans ce relevé, l'erreur se perdrait dans le CompletableFuture
+            plugin.getLogger().log(Level.WARNING, "Téléportation au warp impossible pour " + player.getName(), e);
+        }
     }
 
     /** Garde le chunk chargé {@code ticks} ticks. Plusieurs joueurs vers le même chunk : un seul ticket, rendu au dernier. */
