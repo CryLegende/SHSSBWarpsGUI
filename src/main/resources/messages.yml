@@ -6,7 +6,7 @@
 # %duration% durée, %feature_expiry_date% échéance, %max_lines% lignes maximales de la description, %max_length%
 # longueur maximale du nom, %max% nombre maximal de favoris. Dans /shssbwarpsgui : {commands} sous-commandes permises à
 # l'expéditeur, {file} et {error} fichier illisible et erreur de lecture, {count} {warp} {owner} {expiry} ligne de la
-# liste des warps mis en avant.
+# liste des warps mis en avant. Une commande écrite entre crochets ([/is warps]) se clique, dans la section new-warp seulement.
 
 # Messages globaux, saisies dans le chat et commande /shssbwarpsgui
 messages:
@@ -52,9 +52,11 @@ messages:
   # /is warps, /is warp et /is editwarp (%player% pseudo tapé, %option% option tapée, %new_name% nom tapé)
   player-never-played: "&7&l« &c&lSH &8&l» &c%player% &7n'a jamais joué sur le serveur."
   no-warps-on-island: "&7&l« &c&lSH &8&l» &7Votre île n'a &caucun warp&7."
-  editwarp-usage: "&7&l« &c&lSH &8&l» &7Tapez &c/is editwarp <warp> confirmicon\n&7ou &c/is editwarp <warp> rename <nom>&7."
+  editwarp-usage: "&7&l« &c&lSH &8&l» &7Tapez &c/is editwarp <warp> confirmicon&7,\n&crename <nom> &7ou &ccategorie <nom>&7."
   editwarp-rename-usage: "&7&l« &c&lSH &8&l» &7Tapez &c/is editwarp %warp_name% rename <nom>&7."
-  editwarp-unknown-option: "&7&l« &c&lSH &8&l» &7Option inconnue, essayez &cconfirmicon &7ou &crename&7."
+  # %categories% noms des catégories de warp-categories (config.yml)
+  editwarp-category-usage: "&7&l« &c&lSH &8&l» &7Tapez &c/is editwarp <warp> categorie <nom>&7,\n&7le nom est &c%categories%&7."
+  editwarp-unknown-option: "&7&l« &c&lSH &8&l» &7Essayez &cconfirmicon&7, &crename &7ou &ccategorie&7."
   icon-empty-hand: "&7&l« &c&lSH &8&l» &7Prenez en main l'objet qui servira d'&cicône&7."
   rename-invalid: "&7&l« &c&lSH &8&l» &7Nom &cvide ou trop long &7(&c%max_length% caractères &7au plus)."
   rename-exists: "&7&l« &c&lSH &8&l» &7Votre île a déjà un warp nommé &c%new_name%&7."
@@ -66,6 +68,21 @@ messages:
   chat-desc-line-ignored: "\n&7La ligne &f%line% &7est ignorée."
   chat-desc-lines-added: "&7&l« &a&lSH &8&l» &a%count%&7/&a%max_lines% &7lignes, tapez la suivante.\n&afin &7enregistre, &eclear &7efface tout, &cannuler &7arrête."
 
+  # Recherche d'un joueur dans la liste des warps ; instruction-search et recherche-… : clients sans dialogue
+  instruction-search: "&7&l« &e&lSH &8&l» &7Tapez &eun pseudo &7dans le chat, ou &eannuler&7."
+  recherche-vide: "&7&l« &c&lSH &8&l» &7Écrivez &cun pseudo &7ou le nom d'un warp."
+  recherche-rien: "&7&l« &c&lSH &8&l» &7Aucun warp trouvé pour &c%query%&7."
+  recherche-sans-ile: "&7&l« &c&lSH &8&l» &c%query% &7n'a pas d'île."
+  recherche-sans-warp: "&7&l« &c&lSH &8&l» &7L'île de &c%query% &7n'a aucun warp public."
+  # le pseudo cherché est celui d'un membre : ce sont les warps de son île qui s'ouvrent
+  search-member: "&7&l« &e&lSH &8&l» &7L'île de &e%player% &7et de &e%member%&7."
+  # Catégorie choisie dans le menu des catégories, sans aucun warp
+  category-empty: "&7&l« &c&lSH &8&l» &7Aucun warp rangé dans %category% &7pour le moment."
+  # Bouton « Au hasard » : une île jamais visitée ; il les a toutes vues, la plus anciennement visitée ; aucune possible
+  random-new: "&7&l« &e&lSH &8&l» &7Direction l'île de &e%owner_name%&7."
+  random-known: "&7&l« &e&lSH &8&l» &7Vous avez tout vu, retour chez &e%owner_name%&7."
+  random-none: "&7&l« &c&lSH &8&l» &7Aucune île de la liste ne peut &cvous accueillir&7."
+
 # Gestion d'un warp (menu de gestion et commandes)
 manage-warp-messages:
   renamed: "&7&l« &a&lSH &8&l» &7Le warp &e%old_warp_name% &7devient &a%new_warp_name%&7."
@@ -75,6 +92,8 @@ manage-warp-messages:
   # %status% : placeholders status-public ou status-private
   privacy-set: "&7&l« &a&lSH &8&l» &7Le warp &a%warp_name% &7est maintenant %status%&7."
   deleted: "&7&l« &a&lSH &8&l» &7Le warp &a%warp_name% &7a été supprimé."
+  # %category% nom de la catégorie, avec ses couleurs
+  category-set: "&7&l« &a&lSH &8&l» &7Le warp &a%warp_name% &7est rangé dans %category%&7."
   location-outside-island: "&7&l« &c&lSH &8&l» &7Placez-vous &csur l'île du warp &7pour le déplacer."
   open-error: "&7&l« &c&lSH &8&l» &7Menu de gestion &cmal configuré&7, prévenez le staff."
   # titre du menu vide ouvert à la place
@@ -90,6 +109,15 @@ favorites:
     removed: "&7&l« &e&lSH &8&l» &7Joueur &eretiré &7de vos favoris."
     # %max% : favorites.max-count de config.yml
     full: "&7&l« &c&lSH &8&l» &7Vous avez déjà &c%max% favoris&7, le maximum.\n&7Shift-Clic sur une tête pour en retirer un."
+
+# Une île en favori ouvre un nouveau warp
+new-warp:
+  # joueurs connectés ; %owner_name% chef de l'île, %warp_name% nom du warp
+  online: "&7&l« &e&lSH &8&l» &7Nouveau warp chez &e%owner_name%&7.\n&f%warp_name% &e[/is warps %owner_name%]"
+  hover: "&eCliquez pour voir ses warps"
+  # placeholder %shssbwarpsgui_absence%, vide s'il n'y a rien à dire : une seule île, ou %count% îles
+  absence-one: "&7Nouveau warp chez &e%owner_name%"
+  absence-many: "&7Nouveaux warps chez &e%count% &7de vos favoris"
 
 # Mise en avant d'un warp
 featured-warps:
@@ -160,11 +188,18 @@ placeholders:
   duration-expired: "Expiré"
   day: "jour"
   days: "jours"
+  # %category_count% du menu des catégories
+  warps-none: "&8Aucun warp pour le moment"
+  warps-one: "&f1 &7warp"
+  warps-many: "&f%count% &7warps"
+  # %filter% du bouton « Revoir tous les warps » : liste filtrée par une catégorie, ou par une recherche
+  filter-category: "la catégorie %category%"
+  filter-search: "la recherche &e« %query% »"
   # nom de l'icône donnée à un warp qui n'en avait pas, quand on écrit sa description
   default-icon-name: "&fWarp: &b%warp_name%"
 
 # Fenêtres de saisie natives (clients 1.21.6 et plus) : renommer un warp, modifier sa description, confirmer sa
-# suppression. Les réglages (actif, délais, tailles) sont dans config.yml, section dialogues.
+# suppression, chercher un joueur. Les réglages (actif, délais, tailles) sont dans config.yml, section dialogues.
 dialogues:
   boutons:
     valider: "&a&lValider"
@@ -189,7 +224,18 @@ dialogues:
     - "&4Cette action est irréversible !"
     oui: "&c&lOui, supprimer"
     non: "&a&lNon, annuler"
+  recherche:
+    titre: "&7&l« &e&lSkyHand &8&l»"
+    corps:
+    - "&fChercher un joueur"
+    - "&7Son pseudo, même mal écrit, ou le nom d'un warp."
+    champ: "&fPseudo"
+    chercher: "&a&lChercher"
   erreurs:
+    recherche-vide: "&cÉcrivez un pseudo ou le nom d'un warp."
+    recherche-rien: "&cAucun warp trouvé pour &e%query%&c."
+    recherche-sans-ile: "&e%query% &cn'a pas d'île."
+    recherche-sans-warp: "&cL'île de &e%query% &cn'a aucun warp public."
     nom-invalide: "&cCe nom est vide ou trop long (%max_length% caractères visibles au plus)."
     nom-existe: "&cVotre île a déjà un warp nommé &e%new_name%&c."
     description-trop-longue: "&cLa description est trop longue."

@@ -6,6 +6,7 @@ import com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp;
 import com.bgsoftware.superiorskyblock.api.wrappers.SuperiorPlayer;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
 import org.Cry_Legende.sHSSBWarpsGUI.config.ConfigManager;
+import org.Cry_Legende.sHSSBWarpsGUI.config.WarpCategory;
 import org.Cry_Legende.sHSSBWarpsGUI.gui.MainWarpsGUI;
 import org.Cry_Legende.sHSSBWarpsGUI.gui.PlayerSpecificWarpsGUI;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpManager;
@@ -102,7 +103,7 @@ public class IslandCommand {
         plugin.warpHere(sPlayer, island, targetWarp, () -> cfg.play(player, "teleportation"));
     }
 
-    /** /is editwarp &lt;warp&gt; confirmicon|rename &lt;nom&gt;. */
+    /** /is editwarp &lt;warp&gt; confirmicon | rename &lt;nom&gt; | categorie &lt;nom&gt;. */
     public void handleEditWarpCommand(Player player, String[] args) {
         ConfigManager cfg = plugin.getConfigManager();
         if (!player.hasPermission("shssbwarpsgui.warp.edit")) {
@@ -135,6 +136,17 @@ public class IslandCommand {
                     return;
                 }
                 handleRenameWarp(player, island, warp, String.join(" ", Arrays.copyOfRange(args, 2, args.length)));
+                break;
+            case "categorie":
+            case "catégorie":
+                WarpCategory category = args.length < 3 ? null
+                    : plugin.getWarpCategories().find(String.join(" ", Arrays.copyOfRange(args, 2, args.length)));
+                if (category == null) {
+                    ChatUtils.sendMessage(player, cfg.text("messages.editwarp-category-usage")
+                        .replace("%categories%", String.join("|", categoryIds())));
+                    return;
+                }
+                WarpRules.setCategory(plugin, player, warp, category);
                 break;
             default:
                 ChatUtils.sendMessage(player, cfg.text("messages.editwarp-unknown-option").replace("%option%", option));
@@ -184,12 +196,21 @@ public class IslandCommand {
 
         if (args.length == 2) {
             String input = args[1].toLowerCase(Locale.ROOT);
-            return Arrays.asList("rename", "confirmicon").stream()
+            return Arrays.asList("rename", "confirmicon", "categorie").stream()
                 .filter(opt -> opt.startsWith(input))
                 .collect(Collectors.toList());
         }
 
+        if (args.length == 3 && args[1].equalsIgnoreCase("categorie")) {
+            String input = args[2].toLowerCase(Locale.ROOT);
+            return categoryIds().stream().filter(id -> id.toLowerCase(Locale.ROOT).startsWith(input)).collect(Collectors.toList());
+        }
+
         return Collections.emptyList();
+    }
+
+    private List<String> categoryIds() {
+        return plugin.getConfigManager().warpCategories.stream().map(WarpCategory::id).collect(Collectors.toList());
     }
 
     // ------------------------------------------------------------------ actions

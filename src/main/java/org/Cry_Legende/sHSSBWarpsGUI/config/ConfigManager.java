@@ -2,7 +2,9 @@ package org.Cry_Legende.sHSSBWarpsGUI.config;
 
 import org.Cry_Legende.sHSSBWarpsGUI.NomsJeu;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
+import org.Cry_Legende.sHSSBWarpsGUI.utils.WarpSearch;
 import org.bukkit.Sound;
+import org.bukkit.configuration.Configuration;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
@@ -32,6 +34,22 @@ public class ConfigManager {
     public GuiConfig mainGuiConfig;
     public GuiConfig playerWarpsGuiConfig;
     public GuiConfig manageWarpGuiConfig;
+    public GuiConfig categoriesGuiConfig;
+
+    /** Noms des warps écrits sur la tête d'un chef d'île (main-gui.warp-names). */
+    public record WarpNames(int max, int maxLength, String line, String featuredLine, String matchLine, String moreOne, String more,
+                            String locked, String matchMember, String matchIsland) {
+    }
+
+    public WarpNames warpNames;
+
+    // Catégories de warps dans l'ordre du menu, et celle d'un warp que rien ne range (null seulement sans aucune catégorie).
+    // Lues aussi hors du fil principal, pendant la construction de la liste.
+    public volatile List<WarpCategory> warpCategories = List.of();
+    public volatile WarpCategory defaultWarpCategory;
+    // Menu des catégories quand un chef range son warp : une catégorie, et celle où il est déjà
+    public ItemConfig assignCategoryTemplate;
+    public ItemConfig assignCurrentTemplate;
 
     public boolean featuredEnabled;
     public double featuredCost;
@@ -168,6 +186,19 @@ public class ConfigManager {
             null, null, null,
             null);
 
+        warpNames = new WarpNames(Math.max(0, config.getInt("main-gui.warp-names.max")), config.getInt("main-gui.warp-names.max-length"),
+            setting("main-gui.warp-names.line"), setting("main-gui.warp-names.featured-line"),
+            setting("main-gui.warp-names.match-line"), setting("main-gui.warp-names.more-one"),
+            setting("main-gui.warp-names.more"), setting("main-gui.warp-names.locked"),
+            setting("main-gui.warp-names.match-member"), setting("main-gui.warp-names.match-island"));
+        loadWarpCategories();
+        categoriesGuiConfig = loadGuiConfig("categories-gui",
+            "dynamic-item-template", "PAPER", "FILTER_CATEGORY",
+            null, null, null,
+            "dynamic-slots");
+        assignCategoryTemplate = loadItemConfig(config.getConfigurationSection("categories-gui.assign-item-template"), "PAPER", "SET_WARP_CATEGORY");
+        assignCurrentTemplate = loadItemConfig(config.getConfigurationSection("categories-gui.assign-current-template"), "PAPER", "SET_WARP_CATEGORY");
+
         featuredEnabled = config.getBoolean("featured-warps.enabled");
         featuredCost = Math.max(0, config.getDouble("featured-warps.cost"));
         featuredDurationMillis = parseDuration(config.getString("featured-warps.duration"));
@@ -197,6 +228,39 @@ public class ConfigManager {
         titleUnfeatureConfirmGui = text("feature-confirmation-gui-texts.title-unfeature");
         itemCancelNameFeatureConfirmGui = text("feature-confirmation-gui-texts.cancel-button.name");
         itemCancelLoreFeatureConfirmGui = textList("feature-confirmation-gui-texts.cancel-button.lore");
+    }
+
+    /** Catégories de warp-categories.list ; celles du jar si le fichier du serveur n'a pas cette section. */
+    private void loadWarpCategories() {
+        ConfigurationSection list = config.getConfigurationSection("warp-categories.list");
+        Configuration defaults = config.getDefaults();
+        if (defaults != null && !config.contains("warp-categories.list", true)) {
+            list = defaults.getConfigurationSection("warp-categories.list");
+        }
+        List<WarpCategory> loaded = new ArrayList<>();
+        if (list != null) {
+            for (String id : list.getKeys(false)) {
+                ConfigurationSection section = list.getConfigurationSection(id);
+                if (section == null) continue;
+                List<String> words = section.getStringList("words").stream()
+                    .map(WarpSearch::fold).filter(word -> !word.isEmpty()).toList();
+                loaded.add(new WarpCategory(id, section.getString("name", id), section.getString("icon", "PAPER"),
+                    List.copyOf(section.getStringList("lore")), words));
+            }
+        }
+        String defaultId = setting("warp-categories.default");
+        WarpCategory fallback = loaded.isEmpty() ? null : loaded.get(loaded.size() - 1);
+        for (WarpCategory category : loaded) {
+            if (category.id().equalsIgnoreCase(defaultId)) fallback = category;
+        }
+        defaultWarpCategory = fallback;
+        warpCategories = List.copyOf(loaded);
+    }
+
+    /** Texte de config.yml ; une clé absente du fichier du serveur prend la valeur du jar. */
+    public String setting(String path) {
+        String value = config.getString(path);
+        return value == null ? "" : value;
     }
 
     /** Texte de messages.yml ; une clé absente du fichier du serveur prend le texte du jar. */

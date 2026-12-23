@@ -29,6 +29,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 public abstract class BaseGUI implements InventoryHolder {
@@ -45,6 +46,7 @@ public abstract class BaseGUI implements InventoryHolder {
     public static final NamespacedKey WARP_OWNER_KEY = new NamespacedKey(SHSSBWarpsGUI.getInstance(), "gui_warp_owner_uuid");
     public static final NamespacedKey WARP_NAME_KEY = new NamespacedKey(SHSSBWarpsGUI.getInstance(), "gui_warp_name");
     public static final NamespacedKey TARGET_PLAYER_UUID_KEY = new NamespacedKey(SHSSBWarpsGUI.getInstance(), "gui_target_player_uuid");
+    public static final NamespacedKey CATEGORY_KEY = new NamespacedKey(SHSSBWarpsGUI.getInstance(), "gui_category");
 
     public BaseGUI(SHSSBWarpsGUI plugin, Player viewer, GuiConfig guiConfig, List<?> itemsToDisplay, BaseGUI previousGui) {
         this.plugin = plugin;
@@ -71,8 +73,23 @@ public abstract class BaseGUI implements InventoryHolder {
         }
     }
 
+    /** Titre du menu, avant ses placeholders. */
+    protected String title() {
+        return guiConfig.title;
+    }
+
+    /** Placeholders du titre et des objets fixes du menu, ou null. */
+    protected Map<String, String> menuPlaceholders() {
+        return null;
+    }
+
+    /** Faux pour un objet fixe qui ne sert pas en ce moment : sa case garde le cadre. */
+    protected boolean shows(ItemConfig staticItem) {
+        return true;
+    }
+
     protected void createAndFillInventory() {
-        String title = parsePlaceholders(guiConfig.title, viewer, null);
+        String title = parsePlaceholders(title(), viewer, menuPlaceholders());
         inventory = Bukkit.createInventory(this, guiConfig.size, ChatUtils.component(title));
         fillStaticItems();
         fillDynamicItems();
@@ -82,9 +99,10 @@ public abstract class BaseGUI implements InventoryHolder {
     /** Objets fixes du menu (cadre, boutons) dans l'inventaire déjà créé. */
     protected void fillStaticItems() {
         if (guiConfig.staticItems != null) {
+            Map<String, String> placeholders = menuPlaceholders();
             for (ConfiguredItem configuredItem : guiConfig.staticItems) {
-                if (configuredItem.itemConfig == null) continue;
-                ItemStack itemStack = buildItemFromConfig(configuredItem.itemConfig, viewer, null);
+                if (configuredItem.itemConfig == null || !shows(configuredItem.itemConfig)) continue;
+                ItemStack itemStack = buildItemFromConfig(configuredItem.itemConfig, viewer, placeholders);
                 if (itemStack != null) {
                     for (int slot : configuredItem.slots) {
                         if (slot >= 0 && slot < guiConfig.size) {
@@ -324,6 +342,15 @@ public abstract class BaseGUI implements InventoryHolder {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /** Les warps de ce chef ont changé : la liste d'où vient le joueur est mise à jour, « Retour » la montre à jour. */
+    protected void refreshList(UUID owner) {
+        for (BaseGUI gui = this; gui != null; gui = gui.previousGui) {
+            if (gui instanceof MainWarpsGUI list) {
+                list.refreshOwner(owner);
             }
         }
     }

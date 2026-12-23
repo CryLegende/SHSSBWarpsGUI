@@ -18,14 +18,15 @@ import org.bukkit.scheduler.BukkitTask;
 import java.util.Collection;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 
 /**
  * Données qui suivent les warps. Un favori vise un chef d'île qui a au moins un warp public (c'est ce que la liste des
  * warps montre) ; un compteur de visites vise un warp qui existe. Quand ce n'est plus vrai, la donnée est retirée :
  * <ul>
  *   <li>tout de suite après une action faite sur ce serveur : warp supprimé ou rendu privé, île dissoute, par le menu du
- *       plugin comme par SuperiorSkyblock2. Un warp renommé garde ses visites et sa mise en avant ; une île cédée garde
- *       ses favoris, ses visites et sa mise en avant, qui passent au nouveau chef ;</li>
+ *       plugin comme par SuperiorSkyblock2. Un warp renommé garde ses visites, sa mise en avant et sa catégorie ; une île
+ *       cédée garde ses favoris et tout ce qui suit ses warps, qui passent au nouveau chef ;</li>
  *   <li>sinon à l'ouverture du menu et par un passage toutes les dix minutes, à condition que la donnée soit vue
  *       morte deux fois à au moins deux minutes d'écart : une île pas encore chargée n'efface donc rien.</li>
  * </ul>
@@ -40,7 +41,7 @@ public final class WarpCleanup implements Listener {
     private static final long SWEEP_TICKS = 20L * 600;
 
     private final SHSSBWarpsGUI plugin;
-    /** Données vues mortes : "f:chef" pour un favori, "v:chef:warp" pour un compteur. */
+    /** Données vues mortes : "f:chef" pour un favori, "v:chef:warp" pour un compteur, "c:chef:warp" pour une catégorie. */
     private final DeadSince deadSince = new DeadSince(GRACE_MILLIS);
     private BukkitTask sweepTask;
 
@@ -75,12 +76,13 @@ public final class WarpCleanup implements Listener {
     /** Fil principal. Le warp vient d'être supprimé. */
     public void warpDeleted(UUID owner, String warpName) {
         plugin.getWarpVisitManager().remove(owner, warpName);
+        plugin.getWarpCategories().remove(owner, warpName);
         ownerMayBeHidden(owner);
     }
 
     /**
-     * Fil principal. L'île a changé de chef : ses favoris (chez tous les joueurs), ses visites et sa mise en avant
-     * passent au nouveau chef. Peut être rejouée sans effet : il ne reste alors rien au nom de l'ancien chef.
+     * Fil principal. L'île a changé de chef : ses favoris (chez tous les joueurs), ses visites, sa mise en avant et les
+     * catégories de ses warps passent au nouveau chef. Peut être rejouée sans effet : il ne reste alors rien au nom de l'ancien chef.
      */
     public void ownerChanged(UUID oldOwner, UUID newOwner) {
         deadSince.forget(favoriteKey(oldOwner));
@@ -88,12 +90,15 @@ public final class WarpCleanup implements Listener {
         plugin.getFavoritesManager().replaceTarget(oldOwner, newOwner);
         plugin.getWarpVisitManager().moveOwner(oldOwner, newOwner);
         plugin.getFeaturedWarpsManager().moveOwner(oldOwner, newOwner);
+        plugin.getWarpCategories().moveOwner(oldOwner, newOwner);
+        plugin.getNewWarps().moveOwner(oldOwner, newOwner);
     }
 
-    /** Fil principal. Le warp vient d'être renommé : visites et mise en avant suivent son nouveau nom. */
+    /** Fil principal. Le warp vient d'être renommé : visites, mise en avant et catégorie suivent son nouveau nom. */
     public void warpRenamed(UUID owner, String oldName, String newName) {
         plugin.getWarpVisitManager().rename(owner, oldName, newName);
         plugin.getFeaturedWarpsManager().rename(owner, oldName, newName);
+        plugin.getWarpCategories().rename(owner, oldName, newName);
     }
 
     // ------------------------------------------------------------------ à la lecture
@@ -116,12 +121,13 @@ public final class WarpCleanup implements Listener {
         }
     }
 
-    private void considerVisits(WarpVisitManager.Entry entry) {
-        String key = "v:" + entry.owner() + ":" + entry.warpKey();
+    /** Compteur ({@code v:}) ou catégorie ({@code c:}) d'un warp : retiré quand le warp n'existe plus. */
+    private void considerWarpData(String prefix, WarpVisitManager.Entry entry, BiConsumer<UUID, String> remove) {
+        String key = prefix + entry.owner() + ":" + entry.warpKey();
         if (WarpRules.warpExists(entry.owner(), entry.warpKey())) {
             deadSince.forget(key);
         } else if (deadLongEnough(key)) {
-            plugin.getWarpVisitManager().remove(entry.owner(), entry.warpKey());
+            remove.accept(entry.owner(), entry.warpKey());
         }
     }
 
@@ -133,7 +139,8 @@ public final class WarpCleanup implements Listener {
     private void sweep() {
         deadSince.prune(System.currentTimeMillis(), FORGET_MILLIS);
         plugin.getFavoritesManager().targets().forEach(this::considerFavorite);
-        plugin.getWarpVisitManager().entries().forEach(this::considerVisits);
+        plugin.getWarpVisitManager().entries().forEach(entry -> considerWarpData("v:", entry, plugin.getWarpVisitManager()::remove));
+        plugin.getWarpCategories().entries().forEach(entry -> considerWarpData("c:", entry, plugin.getWarpCategories()::remove));
     }
 
     private static String favoriteKey(UUID target) {

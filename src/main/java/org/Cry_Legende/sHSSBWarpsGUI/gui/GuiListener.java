@@ -252,10 +252,42 @@ public class GuiListener implements Listener {
                     });
                 }
                 break;
+            case "OPEN_CATEGORIES":
+                if (guiContextForActionHandler instanceof MainWarpsGUI list) {
+                    new CategoriesGUI(plugin, player, list).open();
+                }
+                break;
+            case "FILTER_CATEGORY":
+                if (guiContextForActionHandler instanceof CategoriesGUI categories) {
+                    categories.filter(categories.getItemPersistentData(clickedItem, BaseGUI.CATEGORY_KEY));
+                }
+                break;
+            case "SET_WARP_CATEGORY":
+                if (guiContextForActionHandler instanceof CategoriesGUI categories) {
+                    categories.assign(player, categories.getItemPersistentData(clickedItem, BaseGUI.CATEGORY_KEY));
+                }
+                break;
+            case "SEARCH_WARPS":
+                if (guiContextForActionHandler instanceof MainWarpsGUI list) {
+                    plugin.getWarpSearches().ask(player, list);
+                }
+                break;
+            case "CLEAR_FILTER":
+                if (guiContextForActionHandler instanceof MainWarpsGUI list) {
+                    list.showEverything();
+                    list.open();
+                }
+                break;
+            case "RANDOM_WARP":
+                if (guiContextForActionHandler instanceof MainWarpsGUI list) {
+                    plugin.getRandomWarps().go(player, list.data());
+                }
+                break;
             case "EDIT_WARP_ICON":
             case "EDIT_WARP_NAME":
             case "EDIT_WARP_DESCRIPTION":
             case "EDIT_WARP_LOCATION":
+            case "EDIT_WARP_CATEGORY":
             case "TOGGLE_WARP_PRIVACY":
             case "DELETE_WARP_CONFIRM":
                 if (guiContextForActionHandler instanceof ManageWarpGUI) {
@@ -308,7 +340,12 @@ public class GuiListener implements Listener {
             case "EDIT_WARP_ICON":
             case "EDIT_WARP_NAME":
             case "EDIT_WARP_DESCRIPTION":
+            case "EDIT_WARP_CATEGORY":
+            case "OPEN_CATEGORIES":
+            case "SEARCH_WARPS":
                 return "navigation";
+            case "CLEAR_FILTER":
+                return "clic-off";
             default:
                 return null;
         }
@@ -367,24 +404,34 @@ public class GuiListener implements Listener {
     }
 
     private void handleOpenPlayerWarps(Player player, ItemStack clickedItem, BaseGUI currentGui) {
-        ConfigManager cfgMgr = plugin.getConfigManager();
         UUID ownerUUID = uuid(currentGui.getItemPersistentData(clickedItem, BaseGUI.TARGET_PLAYER_UUID_KEY));
-        if (ownerUUID == null) return;
+        if (ownerUUID != null) {
+            openPlayerWarps(player, ownerUUID, currentGui);
+        }
+    }
 
+    /**
+     * Ouvre les warps de l'île de ce chef, avec {@code currentGui} comme menu de retour.
+     *
+     * @return false si l'île ou ses warps ne sont plus là : le joueur sait pourquoi
+     */
+    public boolean openPlayerWarps(Player player, UUID ownerUUID, BaseGUI currentGui) {
+        ConfigManager cfgMgr = plugin.getConfigManager();
         Island island = WarpRules.ownedIsland(ownerUUID);
         if (island == null) {
             ChatUtils.sendMessage(player, cfgMgr.text("messages.island-no-longer-accessible"));
             cfgMgr.play(player, "refus");
-            return;
+            return false;
         }
         List<IslandWarp> warps = WarpRules.visibleWarps(player, island);
         if (warps.isEmpty()) {
             ChatUtils.sendMessage(player, cfgMgr.text("messages.no-accessible-warps"));
             cfgMgr.play(player, "refus");
-            return;
+            return false;
         }
         cfgMgr.play(player, "navigation");
         new PlayerSpecificWarpsGUI(plugin, player, Bukkit.getOfflinePlayer(ownerUUID), warps, currentGui).open();
+        return true;
     }
 
     private void handleTeleportWarp(Player player, ItemStack clickedItem, BaseGUI guiContext) {

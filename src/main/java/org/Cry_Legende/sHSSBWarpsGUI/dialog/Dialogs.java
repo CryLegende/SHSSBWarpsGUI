@@ -158,6 +158,14 @@ final class Dialogs implements Listener {
         return true;
     }
 
+    void awaitReply(Player player) {
+        blindness.awaitReply(player);
+    }
+
+    void close(Player player) {
+        blindness.close(player);
+    }
+
     /**
      * Texte de la section dialogues de messages.yml, sans valeur par défaut explicite : une clé absente du fichier du
      * serveur retombe sur celle du messages.yml embarqué dans le jar.

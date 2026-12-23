@@ -2,6 +2,9 @@ package org.Cry_Legende.sHSSBWarpsGUI.utils;
 
 import me.clip.placeholderapi.PlaceholderAPI;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextReplacementConfig;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
@@ -11,6 +14,7 @@ import org.bukkit.command.CommandSender;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class ChatUtils {
@@ -18,6 +22,7 @@ public class ChatUtils {
     private static final char SECTION = '§';
     /** Caractères qui suivent un « & » ou un « § » pour former un code de couleur ou de style (hexadécimal « &x » compris). */
     private static final String CODES = "0123456789AaBbCcDdEeFfKkLlMmNnOoRrXx";
+    private static final Pattern COMMAND = Pattern.compile("\\[(/[^\\[\\]]+)]");
     private static final Pattern STRIP = Pattern.compile("(?i)" + SECTION + "[0-9A-FK-ORX]");
     // « §x§r§r§g§g§b§b » (hexadécimal écrit « &x&r&r&g&g&b&b ») est lu comme une couleur
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder()
@@ -49,6 +54,21 @@ public class ChatUtils {
     /** Texte sans ses codes de couleur ni de style (« § »). */
     public static String strip(String text) {
         return text == null ? null : STRIP.matcher(text).replaceAll("");
+    }
+
+    /** Texte écrit par un joueur, sans ses codes « &amp; » ni « § ». */
+    public static String plain(String text) {
+        return text == null ? "" : strip(color(text));
+    }
+
+    /** {@link #plain}, coupé à ce nombre de lettres et fini par « … » s'il est plus long. */
+    public static String plain(String text, int maxLength) {
+        String plain = plain(text).strip();
+        int max = Math.max(1, maxLength);
+        if (plain.codePointCount(0, plain.length()) <= max) {
+            return plain;
+        }
+        return plain.substring(0, plain.offsetByCodePoints(0, max)).stripTrailing() + "…";
     }
 
     /**
@@ -111,6 +131,23 @@ public class ChatUtils {
             result.add(setPlaceholders(player, line));
         }
         return result;
+    }
+
+    /**
+     * Comme {@link #sendMessage} ; une commande écrite entre crochets, « [/is warps Pseudo] », se clique, avec ce texte au
+     * passage de la souris.
+     */
+    public static void sendClickable(CommandSender sender, String message, String hover) {
+        if (message == null || message.isEmpty()) return;
+        Component text = LEGACY.deserialize(color(message));
+        Matcher command = COMMAND.matcher(strip(color(message)));
+        while (command.find()) {
+            ClickEvent click = ClickEvent.runCommand(command.group(1));
+            text = text.replaceText(TextReplacementConfig.builder().matchLiteral(command.group())
+                .replacement(found -> hover == null || hover.isEmpty() ? found.clickEvent(click)
+                    : found.clickEvent(click).hoverEvent(HoverEvent.showText(LEGACY.deserialize(color(hover))))).build());
+        }
+        sender.sendMessage(text);
     }
 
     /**

@@ -12,13 +12,18 @@ import org.Cry_Legende.sHSSBWarpsGUI.config.Messages;
 import org.Cry_Legende.sHSSBWarpsGUI.dialog.WarpDialogs;
 import org.Cry_Legende.sHSSBWarpsGUI.gui.GuiListener;
 import org.Cry_Legende.sHSSBWarpsGUI.hooks.PAPIHook;
+import org.Cry_Legende.sHSSBWarpsGUI.hooks.PapiExpansion;
 import org.Cry_Legende.sHSSBWarpsGUI.hooks.VaultHook;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.FavoritesManager;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.FeaturedWarpsManager;
+import org.Cry_Legende.sHSSBWarpsGUI.managers.NewWarps;
+import org.Cry_Legende.sHSSBWarpsGUI.managers.RandomWarps;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpArrivals;
+import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpCategories;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpChunks;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpCleanup;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpManager;
+import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpSearches;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpVisitManager;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.ChatUtils;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.PlayerChatInput;
@@ -46,8 +51,9 @@ import java.util.logging.Level;
 
 public class SHSSBWarpsGUI extends JavaPlugin {
 
-    /** Sections de config.yml dont les clés sont les objets des menus : les exemples du jar n'y sont jamais ajoutés. */
-    private static final String[] CONFIG_CONTENTS = {"main-gui.items", "player-warps-gui.items", "manage-warp-gui.items"};
+    /** Sections de config.yml dont les clés sont du contenu (objets des menus, catégories) : les exemples du jar n'y sont jamais ajoutés. */
+    private static final String[] CONFIG_CONTENTS = {"main-gui.items", "player-warps-gui.items", "manage-warp-gui.items",
+        "categories-gui.items", "warp-categories.list"};
 
     /** Ticks pendant lesquels le chunk d'un warp reste chargé après la fin du délai de téléportation. */
     private static final long KEEP_AFTER_WARMUP_TICKS = 100L;
@@ -65,8 +71,14 @@ public class SHSSBWarpsGUI extends JavaPlugin {
     private WarpCleanup warpCleanup;
     private WarpArrivals warpArrivals;
     private WarpChunks warpChunks;
+    private WarpCategories warpCategories;
+    private WarpSearches warpSearches;
+    private RandomWarps randomWarps;
+    private NewWarps newWarps;
     private VaultHook vaultHook;
     private PAPIHook papiHook;
+    // retire les placeholders du plugin ; null sans PlaceholderAPI
+    private Runnable papiExpansion;
     private GuiListener guiListenerInstance;
     private PlayerChatInput playerChatInputListener;
     // null sur un serveur sans dialogues (avant 1.21.6) : tout passe alors par le chat
@@ -106,9 +118,13 @@ public class SHSSBWarpsGUI extends JavaPlugin {
         this.favoritesManager = new FavoritesManager(this);
         this.warpManager = new WarpManager(this);
         this.warpVisitManager = new WarpVisitManager(this);
+        this.warpCategories = new WarpCategories(this);
         this.warpCleanup = new WarpCleanup(this);
         this.warpArrivals = new WarpArrivals(this);
         this.warpChunks = new WarpChunks(this);
+        this.warpSearches = new WarpSearches(this);
+        this.randomWarps = new RandomWarps(this);
+        this.newWarps = new NewWarps(this);
 
         setupHooks();
         registerCommands();
@@ -116,6 +132,7 @@ public class SHSSBWarpsGUI extends JavaPlugin {
         warpCleanup.start();
         warpArrivals.start();
         warpChunks.start();
+        newWarps.start();
         closeMenus(true);
     }
 
@@ -167,6 +184,12 @@ public class SHSSBWarpsGUI extends JavaPlugin {
         if (warpChunks != null) {
             warpChunks.stop();
         }
+        if (newWarps != null) {
+            newWarps.stop();
+        }
+        if (papiExpansion != null) {
+            papiExpansion.run();
+        }
         if (featuredWarpsManager != null) {
             featuredWarpsManager.saveFeaturedWarps();
             featuredWarpsManager.stopExpiryCheckTask();
@@ -176,6 +199,9 @@ public class SHSSBWarpsGUI extends JavaPlugin {
         }
         if (warpVisitManager != null) {
             warpVisitManager.saveVisits();
+        }
+        if (warpCategories != null) {
+            warpCategories.save();
         }
         if (playerChatInputListener != null) {
             PlayerChatInput.clearAllPendingActions();
@@ -200,6 +226,8 @@ public class SHSSBWarpsGUI extends JavaPlugin {
         this.papiHook = new PAPIHook();
         if (!papiHook.isEnabled()) {
             getLogger().info("PlaceholderAPI non détecté.");
+        } else {
+            papiExpansion = PapiExpansion.enable(this);
         }
     }
 
@@ -343,6 +371,22 @@ public class SHSSBWarpsGUI extends JavaPlugin {
 
     public FavoritesManager getFavoritesManager() {
         return favoritesManager;
+    }
+
+    public WarpCategories getWarpCategories() {
+        return warpCategories;
+    }
+
+    public WarpSearches getWarpSearches() {
+        return warpSearches;
+    }
+
+    public RandomWarps getRandomWarps() {
+        return randomWarps;
+    }
+
+    public NewWarps getNewWarps() {
+        return newWarps;
     }
 
     public WarpCleanup getWarpCleanup() {

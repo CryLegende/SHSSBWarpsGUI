@@ -4,10 +4,12 @@ import com.bgsoftware.superiorskyblock.api.SuperiorSkyblockAPI;
 import com.bgsoftware.superiorskyblock.api.island.Island;
 import com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
+import org.Cry_Legende.sHSSBWarpsGUI.config.WarpCategory;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -26,13 +28,16 @@ public class WarpManager {
         private final OfflinePlayer owner;
         private final String ownerName;
         private final List<IslandWarp> warps;
+        private final List<WarpCategory> categories;
         private final boolean isOnline;
         private final boolean hasFeaturedWarp;
 
-        public PlayerWarpData(OfflinePlayer owner, String ownerName, List<IslandWarp> warps, boolean isOnline, boolean hasFeaturedWarp) {
+        /** @param categories catégorie de chaque warp, à la même place que lui dans {@code warps} */
+        public PlayerWarpData(OfflinePlayer owner, String ownerName, List<IslandWarp> warps, List<WarpCategory> categories, boolean isOnline, boolean hasFeaturedWarp) {
             this.owner = owner;
             this.ownerName = ownerName;
             this.warps = warps;
+            this.categories = categories;
             this.isOnline = isOnline;
             this.hasFeaturedWarp = hasFeaturedWarp;
         }
@@ -51,6 +56,31 @@ public class WarpManager {
 
         public List<IslandWarp> getWarps() {
             return warps;
+        }
+
+        /** Île de ces warps. */
+        public Island getIsland() {
+            return warps.get(0).getIsland();
+        }
+
+        /** Les mêmes données avec seulement les warps de cette catégorie, ou null s'il n'y en a aucun. */
+        public PlayerWarpData only(WarpCategory category, FeaturedWarpsManager featured) {
+            List<IslandWarp> kept = new ArrayList<>();
+            for (int i = 0; i < warps.size(); i++) {
+                if (category.equals(categories.get(i))) {
+                    kept.add(warps.get(i));
+                }
+            }
+            if (kept.isEmpty()) {
+                return null;
+            }
+            boolean featuredHere = kept.stream().anyMatch(warp -> featured.isFeatured(owner.getUniqueId(), warp.getName()));
+            return new PlayerWarpData(owner, ownerName, kept, Collections.nCopies(kept.size(), category), isOnline, featuredHere);
+        }
+
+        /** Nombre de warps rangés dans cette catégorie. */
+        public int count(WarpCategory category) {
+            return Collections.frequency(categories, category);
         }
 
         public boolean isOnline() {
@@ -86,7 +116,16 @@ public class WarpManager {
     }
 
     // Propriétaire d'île et ses warps publics, nom compris : le nom vient de SuperiorSkyblock2, sans accès disque
-    private record OwnerWarps(UUID ownerId, String ownerName, List<IslandWarp> warps) {
+    private record OwnerWarps(UUID ownerId, String ownerName, List<IslandWarp> warps, List<WarpCategory> categories) {
+    }
+
+    /** Catégorie de chacun de ces warps, dans le même ordre. */
+    public List<WarpCategory> categoriesOf(UUID owner, List<IslandWarp> warps) {
+        List<WarpCategory> categories = new ArrayList<>(warps.size());
+        for (IslandWarp warp : warps) {
+            categories.add(plugin.getWarpCategories().of(owner, warp));
+        }
+        return categories;
     }
 
     private List<OwnerWarps> collectPublicWarps() {
@@ -109,7 +148,8 @@ public class WarpManager {
                 .collect(Collectors.toList());
 
             if (!accessibleWarps.isEmpty()) {
-                result.add(new OwnerWarps(island.getOwner().getUniqueId(), island.getOwner().getName(), accessibleWarps));
+                UUID ownerId = island.getOwner().getUniqueId();
+                result.add(new OwnerWarps(ownerId, island.getOwner().getName(), accessibleWarps, categoriesOf(ownerId, accessibleWarps)));
             }
         }
         return result;
@@ -125,7 +165,7 @@ public class WarpManager {
             boolean isAnyWarpFeatured = accessibleWarps.stream()
                 .anyMatch(w -> fwm.isFeatured(entry.ownerId(), w.getName()));
             boolean online = owner.isOnline();
-            playerDataList.add(new PlayerWarpData(owner, entry.ownerName(), accessibleWarps, online, isAnyWarpFeatured));
+            playerDataList.add(new PlayerWarpData(owner, entry.ownerName(), accessibleWarps, entry.categories(), online, isAnyWarpFeatured));
         }
         return playerDataList;
     }

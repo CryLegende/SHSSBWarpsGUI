@@ -1,9 +1,13 @@
 package org.Cry_Legende.sHSSBWarpsGUI.utils;
 
+import com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp;
 import io.papermc.paper.datacomponent.DataComponentType;
 import io.papermc.paper.datacomponent.DataComponentTypes;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 
 import java.util.List;
@@ -28,6 +32,21 @@ public final class WarpIcons {
         DataComponentTypes.RECIPES);
 
     private WarpIcons() {
+    }
+
+    /** Description d'un warp (les lignes de son icône), sans couleurs et sur une seule ligne ; vide s'il n'en a pas. */
+    public static String description(IslandWarp warp) {
+        ItemStack icon = warp.getRawIcon();
+        ItemMeta meta = icon == null || !icon.hasItemMeta() ? null : icon.getItemMeta();
+        List<Component> lore = meta == null ? null : meta.lore();
+        if (lore == null || lore.isEmpty()) {
+            return "";
+        }
+        StringBuilder text = new StringBuilder();
+        for (Component line : lore) {
+            text.append(text.isEmpty() ? "" : " ").append(PlainTextComponentSerializer.plainText().serialize(line));
+        }
+        return ChatUtils.plain(text.toString());
     }
 
     /** Copie de l'icône sans son contenu ; l'objet d'origine n'est pas touché. */

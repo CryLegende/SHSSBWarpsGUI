@@ -7,7 +7,8 @@
 # Commandes joueur (sous-commandes de /is de SuperiorSkyblock2, interceptées par le plugin) :
 #   /is warps [joueur]                        Liste des warps de tous les joueurs, ou ceux de l'île d'un joueur.
 #   /is warp [nom]                            Warps de votre île, ou téléportation à l'un d'eux.
-#   /is editwarp <warp> <confirmicon|rename>  L'objet en main devient l'icône du warp, ou renomme le warp.
+#   /is editwarp <warp> <confirmicon|rename|categorie>  L'objet en main devient l'icône du warp, renomme le warp ou le
+#                                             range dans une catégorie.
 # Les warps privés ne sont visibles et utilisables que par les membres de l'île (et le staff).
 #
 # Administration (anciens noms : /swgadmin, /shssbwarps) :
@@ -56,9 +57,17 @@ sons:
   refus: { sound: "ENTITY_VILLAGER_NO", volume: 0.6, pitch: 1.0 }
   # Le joueur vient d'être téléporté à un warp
   teleportation: { sound: "ENTITY_ENDERMAN_TELEPORT", volume: 0.3, pitch: 1.0 }
+  # Une île en favori vient d'ouvrir un nouveau warp
+  info:
+    sound: "BLOCK_NOTE_BLOCK_HARP"
+    volume: 0.5
+    pitch: 1.2
 
 main-gui:
   title: "&8&lMenu &8| Warps des joueurs"
+  # titres de la liste filtrée : %category% catégorie choisie, %query% texte cherché
+  title-category: "&8&lWarps &8| %category%"
+  title-search: "&8&lWarps &8| « %query% »"
   size: 54
   items:
     filler_cadre_complet:
@@ -85,20 +94,262 @@ main-gui:
       lore-template: []
       action: "NEXT_PAGE"
       slots: "50"
+    # Choix d'une catégorie (warp-categories) : la liste ne montre plus que les warps rangés dedans
+    bouton_categories:
+      material: "BOOKSHELF"
+      name-template: "&6Par catégorie"
+      lore-template:
+        - ""
+        - "&7&l« &7Seulement les shops, les fermes,"
+        - "&7les casinos ou les décors &8&l»"
+        - ""
+        - "&8&o(( &6&oCliquez pour choisir &8&o))"
+      action: "OPEN_CATEGORIES"
+      slots: "45"
+    # Recherche d'un joueur (section search) : son pseudo, un membre de son île, ou le nom d'un warp
+    bouton_chercher:
+      material: "OAK_SIGN"
+      name-template: "&eChercher un joueur"
+      lore-template:
+        - ""
+        - "&7&l« &7Un pseudo, même mal écrit,"
+        - "&7ou le nom d'un warp &8&l»"
+        - ""
+        - "&8&o(( &e&oCliquez pour chercher &8&o))"
+      action: "SEARCH_WARPS"
+      slots: "46"
+    # Seulement quand la liste est filtrée : %filter% dit par quoi (placeholders.filter-search et filter-category)
+    bouton_tout_afficher:
+      material: "BARRIER"
+      name-template: "&cRevoir tous les warps"
+      lore-template:
+        - ""
+        - "&7Vous voyez %filter%"
+        - ""
+        - "&8&o(( &c&oCliquez pour tout revoir &8&o))"
+      action: "CLEAR_FILTER"
+      slots: "47"
+    # Départ vers une île de la liste affichée où le joueur n'est jamais allé (section random)
+    bouton_au_hasard:
+      material: "ENDER_EYE"
+      name-template: "&dAu hasard"
+      lore-template:
+        - ""
+        - "&7&l« &7Partez sur une île que vous"
+        - "&7n'avez jamais visitée &8&l»"
+        - ""
+        - "&8&o(( &d&oCliquez pour partir &8&o))"
+      action: "RANDOM_WARP"
+      slots: "53"
   dynamic-item-template:
     material: "PLAYER_HEAD"
     name-template: "&fWarps de &e%player_name%"
-    lore-template: ["&6%warp_count% &8ᴡᴀʀᴘѕ ᴘᴜʙʟɪᴄѕ", "", "%online_status%", "", "&8&o(( &e&oCliquez pour voir les warps &8&o))"]
+    lore-template: ["&6%warp_count% &8ᴡᴀʀᴘѕ ᴘᴜʙʟɪᴄѕ", "%warp_names%", "", "%online_status%", "", "&8&o(( &e&oCliquez pour voir les warps &8&o))"]
     action: "OPEN_PLAYER_WARPS"
     glow: false
   featured-dynamic-item-template:
     material: "PLAYER_HEAD"
     name-template: "&5&lMise en Avant &8| &fWarps de &d%player_name%"
-    lore-template: ["&d%warp_count% &8ᴡᴀʀᴘѕ ᴘᴜʙʟɪᴄѕ", "", "%online_status%", "", "&8&o(( &d&oCliquez pour voir les warps &8&o))"]
+    lore-template: ["&d%warp_count% &8ᴡᴀʀᴘѕ ᴘᴜʙʟɪᴄѕ", "%warp_names%", "", "%online_status%", "", "&8&o(( &d&oCliquez pour voir les warps &8&o))"]
     action: "OPEN_PLAYER_WARPS"
     glow: true # S'assurer que le glow est bien true pour les featured
     # glow-explicitly-false: false # S'il faut que le glow du template featured soit désactivable depuis la config
   dynamic-slots: ["10-16", "19-25", "28-34", "37-43"]
+  # Noms des warps publics écrits sur la tête d'un chef d'île, à la place de la ligne %warp_names% de sa description : les
+  # warps mis en avant d'abord, puis les plus visités. Dans une recherche, ceux qui correspondent passent devant.
+  warp-names:
+    # nombre maximal de noms
+    max: 5
+    # nombre maximal de lettres d'un nom, la suite est coupée
+    max-length: 24
+    line: "&8 ▪ &f%warp_name%"
+    featured-line: "&8 ▪ &d%warp_name%"
+    # warp trouvé par la recherche
+    match-line: "&8 ▪ &e%warp_name%"
+    more-one: "&8 ▪ &7et 1 autre"
+    more: "&8 ▪ &7et %count% autres"
+    # île verrouillée par son chef : ses warps ne sont pas écrits
+    locked: "&8 ▪ &cÎle fermée aux visiteurs"
+    # dans une recherche, pourquoi cette île est trouvée quand ce n'est pas par son chef ni par un warp
+    match-member: "&8 ▪ &7Membre de l'île &e%name%"
+    match-island: "&8 ▪ &7Île &e%name%"
+
+# Recherche dans la liste des warps (bouton « Chercher un joueur ») : le pseudo d'un chef d'île, puis d'un membre, sinon le nom
+# de l'île, le nom d'un warp ou sa description. Majuscules, accents et signes ne comptent pas, un début de pseudo suffit.
+search:
+  # quand rien ne correspond, une faute de frappe est acceptée à partir de ce nombre de lettres, deux à partir du second
+  one-typo-from: 4
+  two-typos-from: 7
+
+# Bouton « Au hasard » : une île de la liste affichée où le joueur n'est jamais allé (visites gardées par SuperiorSkyblock2),
+# jamais la sienne, une île verrouillée ou une île d'où il est banni. Quand il les a toutes vues, la plus anciennement visitée.
+random:
+  # Une arrivée qui n'est pas sûre (bouchée, dans le vide, dans la lave) est passée sans rien dire : nombre d'îles essayées
+  tries: 6
+
+# Un joueur est prévenu quand une île de ses favoris ouvre un nouveau warp (créé, ou rendu public avant d'avoir reçu une
+# visite) : dans le chat s'il est connecté, sinon à sa prochaine connexion par le placeholder %shssbwarpsgui_absence%.
+# Une île prévient une fois par jour au plus. Les textes sont dans messages.yml, section new-warp.
+new-warp:
+  enabled: true
+  # secondes laissées au chef pour nommer, décrire ou fermer son warp avant de prévenir
+  delay-seconds: 60
+  # nombre de jours pendant lesquels un joueur absent peut encore l'apprendre à sa connexion
+  keep-days: 14
+
+# Catégories de warps. Le chef d'île range un warp depuis son menu de gestion ou avec /is editwarp <warp> categorie <nom>.
+# Un warp qu'il n'a pas rangé va dans la première catégorie dont un mot est dans son nom, sinon dans sa description ; un mot
+# de 4 lettres ou plus est trouvé même au milieu d'un autre, un mot plus court seulement entier. Majuscules et accents ne
+# comptent pas.
+warp-categories:
+  # catégorie d'un warp que rien ne permet de ranger
+  default: autre
+  # Ordre du menu. La clé est le nom à taper dans la commande : la changer remet ses warps dans la catégorie devinée.
+  list:
+    shop:
+      name: "&aShops"
+      icon: "EMERALD"
+      lore:
+        - "&7Acheter et vendre"
+        - "&7chez les joueurs"
+      words:
+        - shop
+        - boutique
+        - magasin
+        - bazar
+        - market
+        - vente
+        - vend
+        - achat
+        - achete
+    ferme:
+      name: "&eFermes"
+      icon: "WHEAT"
+      lore:
+        - "&7Spawners, pêche, cultures"
+        - "&7et EXP à partager"
+      words:
+        - ferme
+        - farm
+        - spawner
+        - xp
+        - exp
+        - mob
+        - mobs
+        - monstre
+        - peche
+        - champ
+        - culture
+        - cactus
+        - cacao
+        - citrouille
+        - bois
+        - arbre
+        - araignee
+    casino:
+      name: "&dCasinos"
+      icon: "GOLD_INGOT"
+      lore:
+        - "&7Tenter sa chance"
+        - "&7et jouer entre joueurs"
+      words:
+        - casino
+        - roulette
+        - jackpot
+        - pari
+        - paris
+        - jeu
+        - jeux
+        - game
+        - lucky
+    decor:
+      name: "&bDécors"
+      icon: "FLOWERING_AZALEA"
+      lore:
+        - "&7Constructions et lieux"
+        - "&7à visiter"
+      words:
+        - deco
+        - build
+        - ville
+        - village
+        - maison
+        - house
+        - chateau
+        - castle
+        - musee
+        - jardin
+        - zoo
+        - plage
+        - foret
+        - tour
+    autre:
+      name: "&7Autres"
+      icon: "ENDER_PEARL"
+      lore:
+        - "&7Tout ce qui n'entre pas"
+        - "&7ailleurs"
+
+# Menu des catégories : ouvert par « Par catégorie » pour filtrer la liste, et par le menu de gestion d'un warp pour le ranger.
+# Une catégorie par case de dynamic-slots, dans l'ordre de warp-categories.
+# %category_name% %category_icon% catégorie, %category_lore% ses lignes, %category_count% nombre de warps rangés dedans.
+categories-gui:
+  title: "&8&lWarps &8| Catégories"
+  # titre quand le chef range un de ses warps (%warp_name%)
+  title-assign: "&8&lWarps &8| Ranger %warp_name%"
+  size: 27
+  items:
+    filler_categories:
+      material: "BLACK_STAINED_GLASS_PANE"
+      name-template: "&r"
+      action: "NONE"
+      slots:
+        - "0-9"
+        - "17-26"
+    accent_categories:
+      material: "GRAY_STAINED_GLASS_PANE"
+      name-template: "&r"
+      action: "NONE"
+      slots:
+        - "10"
+        - "16"
+    bouton_retour_categories:
+      material: "PAPER"
+      name-template: "&c⤾ Retour &7(Clic)"
+      action: "BACK"
+      slots: "22"
+  dynamic-slots:
+    - "11-15"
+  # pour filtrer la liste
+  dynamic-item-template:
+    material: "%category_icon%"
+    name-template: "%category_name%"
+    lore-template:
+      - "%category_lore%"
+      - ""
+      - "%category_count%"
+      - ""
+      - "&8&o(( &e&oCliquez pour voir ces warps &8&o))"
+    action: "FILTER_CATEGORY"
+  # pour ranger un warp
+  assign-item-template:
+    material: "%category_icon%"
+    name-template: "%category_name%"
+    lore-template:
+      - "%category_lore%"
+      - ""
+      - "&8&o(( &a&oCliquez pour ranger le warp ici &8&o))"
+    action: "SET_WARP_CATEGORY"
+  # la catégorie où il est déjà rangé
+  assign-current-template:
+    material: "%category_icon%"
+    name-template: "%category_name%"
+    lore-template:
+      - "%category_lore%"
+      - ""
+      - "&a✔ Le warp est rangé ici"
+    action: "SET_WARP_CATEGORY"
+    glow: true
 
 # Compteur de visites des warps : une visite compte quand le joueur arrive au warp (pas s'il annule en bougeant pendant
 # le délai de téléportation) ; les membres de l'île ne comptent pas.
@@ -176,6 +427,7 @@ player-warps-gui:
       - "%warp_description_line_3%" # Ajouter plus de lignes si désiré
       - ""
       - "&7Visité &e%warp_visit_count% &7fois"
+      - "&7Catégorie %warp_category%"
       - ""
       - "&8&o(( &e&oClic Gauche pour s'y téléporter &8&o))"
       - "&8&o(( &e&oClic Droit pour gérer &8&o))"
@@ -192,6 +444,7 @@ player-warps-gui:
       - "%warp_description_line_3%"
       - ""
       - "&7Visité &d%warp_visit_count% &7fois"
+      - "&7Catégorie %warp_category%"
       - ""
       - "&8&o(( &5&oClic Gauche pour s'y téléporter &8&o))"
       - "&8&o(( &5&oClic Droit pour gérer &8&o))"
@@ -329,6 +582,20 @@ manage-warp-gui:
         - "&8&o(( &c&oCliquez pour supprimer le warp &8&o))"
       action: "DELETE_WARP_CONFIRM"
       slots: "16"
+    # Catégorie du warp (warp-categories) : c'est elle qui le montre dans « Par catégorie » de la liste
+    bouton_categorie_manage:
+      material: "BOOKSHELF"
+      name-template: "&3Catégorie du warp"
+      lore-template:
+        - ""
+        - "&7&l« &7Ranger ce warp pour qu'on le"
+        - "&7trouve dans « Par catégorie » &8&l»"
+        - ""
+        - "&7Catégorie %warp_category%"
+        - ""
+        - "&8&o(( &3&oCliquez pour choisir &8&o))"
+      action: "EDIT_WARP_CATEGORY"
+      slots: "22"
 
 # Menus de confirmation : mise en avant d'un warp (et son retrait), suppression d'un warp pour les clients sans
 # dialogue. Les cases vides sont remplies de vitres ; titres, noms et descriptions sont dans messages.yml.
@@ -373,6 +640,9 @@ dialogues:
   renommer:
     # nombre maximal de caractères saisis (codes couleurs compris), comme un message du chat
     longueur-max: 256
+  recherche:
+    # nombre maximal de caractères du texte cherché
+    longueur-max: 32
   description:
     # nombre maximal de caractères d'une ligne, comme un message du chat
     longueur-ligne-max: 256

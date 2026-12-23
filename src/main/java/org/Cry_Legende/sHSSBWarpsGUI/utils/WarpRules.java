@@ -6,6 +6,7 @@ import com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp;
 import com.bgsoftware.superiorskyblock.api.wrappers.SuperiorPlayer;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
 import org.Cry_Legende.sHSSBWarpsGUI.config.ConfigManager;
+import org.Cry_Legende.sHSSBWarpsGUI.config.WarpCategory;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -137,6 +138,25 @@ public final class WarpRules {
             String messageToSend = plugin.getConfigManager().msgWarpDescSet.replace("%warp_name%", warp.getName());
             ChatUtils.sendMessage(player, messageToSend);
         }
+    }
+
+    /** Nom de la catégorie du warp, avec ses couleurs ; vide si config.yml n'en a aucune. */
+    public static String categoryName(SHSSBWarpsGUI plugin, UUID owner, IslandWarp warp) {
+        WarpCategory category = plugin.getWarpCategories().of(owner, warp);
+        return category == null ? "" : category.name();
+    }
+
+    /** Range le warp dans cette catégorie (warp et droits déjà vérifiés par {@link #resolveForEdit}) et le dit au joueur. */
+    public static void setCategory(SHSSBWarpsGUI plugin, Player player, IslandWarp warp, WarpCategory category) {
+        UUID owner = ownerOf(warp.getIsland());
+        if (owner == null) {
+            return;
+        }
+        plugin.getWarpCategories().set(owner, warp.getName(), category);
+        ConfigManager cfgMgr = plugin.getConfigManager();
+        ChatUtils.sendMessage(player, cfgMgr.text("manage-warp-messages.category-set")
+            .replace("%category%", category.name()).replace("%warp_name%", warp.getName()));
+        cfgMgr.play(player, "validation");
     }
 
     // ------------------------------------------------------------------ îles et chefs d'île

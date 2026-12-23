@@ -18,8 +18,8 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Les trois saisies de la gestion d'un warp par dialogue natif (clients 1.21.6 et plus) : nom, description et
- * confirmation de suppression. Chaque méthode renvoie false quand le dialogue n'est pas utilisable : l'appelant garde
+ * Les saisies par dialogue natif (clients 1.21.6 et plus) : nom, description et confirmation de suppression d'un warp, texte
+ * à chercher dans la liste des warps. Chaque méthode renvoie false quand le dialogue n'est pas utilisable : l'appelant garde
  * alors le chemin par le chat (ou le menu de confirmation), qui reste exactement celui d'avant.
  * <p>
  * Au clic, tout est revérifié comme dans le chat : l'île et le warp existent toujours, le joueur peut les modifier,
@@ -74,6 +74,40 @@ public final class WarpDialogs {
             text = text.replace(replacements[i], replacements[i + 1]);
         }
         return text;
+    }
+
+    // ------------------------------------------------------------------ recherche
+
+    /** Ce que le joueur a répondu : le texte à chercher, ou null pour Annuler et Échap. */
+    public interface SearchReaction {
+        void accept(Player player, String typed);
+    }
+
+    /**
+     * @param typed    texte déjà saisi (recherche sans résultat), ou null
+     * @param error    ligne rouge en tête, ou null
+     * @param fallback saisie dans le chat, si l'affichage échoue au dernier moment
+     */
+    public boolean askSearch(Player player, String typed, String error, SearchReaction reaction, Runnable fallback) {
+        int max = Math.max(1, plugin.getConfig().getInt("dialogues.recherche.longueur-max", 32));
+        Dialogs.Screen screen = new Dialogs.Screen(text("recherche.titre"), lines("recherche.corps"), error,
+            new Dialogs.Field(text("recherche.champ"), typed, max, 0, 0), text("recherche.chercher"), text("boutons.annuler"));
+        return engine.show(player, "recherche", screen, (p, confirmed, value) -> reaction.accept(p, confirmed ? value : null), fallback);
+    }
+
+    /** La réponse au dernier clic arrive dans quelques ticks : la fenêtre reste affichée en attendant. */
+    public void awaitReply(Player player) {
+        engine.awaitReply(player);
+    }
+
+    /** Ferme la fenêtre restée affichée : rien ne la remplacera. */
+    public void close(Player player) {
+        engine.close(player);
+    }
+
+    /** Texte de la section dialogues.erreurs de messages.yml. */
+    public String error(String key, String... replacements) {
+        return text("erreurs." + key, replacements);
     }
 
     // ------------------------------------------------------------------ renommer

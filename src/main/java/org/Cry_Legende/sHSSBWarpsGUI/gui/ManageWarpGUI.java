@@ -74,6 +74,9 @@ public class ManageWarpGUI extends BaseGUI {
                             : plugin.getConfig().getString("manage-warp-gui.items.bouton_toggle_privacy_manage.material-public", "EMERALD_BLOCK");
                     }
                 }
+                if ("EDIT_WARP_CATEGORY".equals(itemCfg.action)) {
+                    itemPlaceholders.put("%warp_category%", WarpRules.categoryName(plugin, warpOwner.getUniqueId(), warpToManage));
+                }
                 if ("MANAGE_WARP_FEATURE".equals(itemCfg.action)) {
                     FeaturedWarpsManager fwm = plugin.getFeaturedWarpsManager();
                     FeaturedWarpsManager.FeaturedWarpEntry featureEntry = fwm.getFeaturedEntry(warpOwner.getUniqueId(), warpToManage.getName());
@@ -169,6 +172,9 @@ public class ManageWarpGUI extends BaseGUI {
                     startChatDescription(player, warpNameFromPDC);
                 }
                 break;
+            case "EDIT_WARP_CATEGORY":
+                new CategoriesGUI(plugin, player, this.warpToManage, this).open();
+                break;
             case "EDIT_WARP_LOCATION":
                 // Comme /is setwarp : l'emplacement doit rester dans l'île, sinon un warp public mènerait n'importe où
                 if (!island.isInsideRange(player.getLocation())) {
@@ -195,7 +201,10 @@ public class ManageWarpGUI extends BaseGUI {
                 if (!currentPrivateStatus) {
                     // dernier warp public rendu privé : le chef disparaît de la liste, et des favoris
                     plugin.getWarpCleanup().ownerMayBeHidden(warpOwner.getUniqueId());
+                } else {
+                    plugin.getNewWarps().opened(island, this.warpToManage);
                 }
+                refreshList(warpOwner.getUniqueId());
                 open();
                 break;
             case "MANAGE_WARP_FEATURE":

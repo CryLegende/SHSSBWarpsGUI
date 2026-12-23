@@ -132,6 +132,7 @@ public class PlayerSpecificWarpsGUI extends BaseGUI {
 
         int visitCount = plugin.getWarpVisitManager().getVisitCount(warpOwnerOffline.getUniqueId(), warp.getName());
         customPlaceholders.put("%warp_visit_count%", String.valueOf(visitCount));
+        customPlaceholders.put("%warp_category%", WarpRules.categoryName(plugin, warpOwnerOffline.getUniqueId(), warp));
 
         List<String> warpDescriptionLines = new ArrayList<>();
         ItemStack ssbIcon = warp.getRawIcon();

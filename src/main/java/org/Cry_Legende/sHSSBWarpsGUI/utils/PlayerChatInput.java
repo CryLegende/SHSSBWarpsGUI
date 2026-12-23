@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 public class PlayerChatInput implements Listener {
 
@@ -26,13 +27,16 @@ public class PlayerChatInput implements Listener {
 
     public enum InputType {
         RENAME_WARP,
-        SET_WARP_DESCRIPTION_LINE
+        SET_WARP_DESCRIPTION_LINE,
+        SEARCH_WARPS
     }
 
     private static class PendingWarpActionInfo {
         InputType type;
         IslandWarp warp;
         List<String> currentLoreInput;
+        // recherche : ce qu'il faut faire du texte tapé
+        Consumer<String> search;
 
         PendingWarpActionInfo(InputType type, IslandWarp warp) {
             this.type = type;
@@ -50,6 +54,13 @@ public class PlayerChatInput implements Listener {
 
     public static void requestPlayerInput(Player player, InputType type, IslandWarp warp) {
         pendingActions.put(player.getUniqueId(), new PendingWarpActionInfo(type, warp));
+    }
+
+    /** Le prochain message du joueur est le texte à chercher dans la liste des warps ; appelé sur le fil principal. */
+    public static void requestSearch(Player player, Consumer<String> search) {
+        PendingWarpActionInfo info = new PendingWarpActionInfo(InputType.SEARCH_WARPS, null);
+        info.search = search;
+        pendingActions.put(player.getUniqueId(), info);
     }
 
     public static boolean hasPendingAction(Player player) {
@@ -88,6 +99,15 @@ public class PlayerChatInput implements Listener {
 
             Bukkit.getScheduler().runTask(plugin, () -> {
                 ConfigManager cfgMgr = plugin.getConfigManager();
+                if (actionInfo.type == InputType.SEARCH_WARPS) {
+                    pendingActions.remove(playerId, actionInfo);
+                    if (input.equalsIgnoreCase("annuler") || input.equalsIgnoreCase("cancel")) {
+                        ChatUtils.sendMessage(player, cfgMgr.msgActionCancelled);
+                    } else if (player.isOnline()) {
+                        actionInfo.search.accept(input);
+                    }
+                    return;
+                }
                 Island island = actionInfo.warp.getIsland();
 
                 if (island == null) {
