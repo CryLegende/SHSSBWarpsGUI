@@ -61,6 +61,14 @@ public class ChatUtils {
         return text == null ? "" : strip(color(text));
     }
 
+    /**
+     * Texte écrit par un joueur, à mettre dans un message de {@link #sendClickable} : ses crochets deviennent des parenthèses, sinon un warp
+     * nommé « [/is coop Pseudo] » ferait lancer cette commande à celui qui clique.
+     */
+    public static String unclickable(String text) {
+        return text == null ? "" : text.replace('[', '(').replace(']', ')');
+    }
+
     /** {@link #plain}, coupé à ce nombre de lettres et fini par « … » s'il est plus long. */
     public static String plain(String text, int maxLength) {
         String plain = plain(text).strip();

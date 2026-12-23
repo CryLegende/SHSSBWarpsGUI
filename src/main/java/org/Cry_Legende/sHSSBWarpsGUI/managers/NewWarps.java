@@ -100,7 +100,7 @@ public final class NewWarps implements Listener {
         SuperiorPlayer chief = island.getOwner();
         ConfigManager cfg = plugin.getConfigManager();
         String message = cfg.text("new-warp.online").replace("%owner_name%", chief.getName())
-            .replace("%warp_name%", ChatUtils.plain(warp.getName(), cfg.warpNames.maxLength()));
+            .replace("%warp_name%", ChatUtils.unclickable(ChatUtils.plain(warp.getName(), cfg.warpNames.maxLength())));
         for (Player player : plugin.getServer().getOnlinePlayers()) {
             if (concerns(player, owner, island)) {
                 ChatUtils.sendClickable(player, message, cfg.text("new-warp.hover"));
