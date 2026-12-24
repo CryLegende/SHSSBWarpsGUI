@@ -4,7 +4,9 @@ main: org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI
 api-version: '1.20'
 author: Cry_Legende
 description: "Menus des warps d'île SuperiorSkyblock2 : liste, téléportation, nom, icône et description."
-depend: [SuperiorSkyblock2, Vault] # PlaceholderAPI est une dépendance optionnelle (softdepend)
+depend:
+  - SuperiorSkyblock2
+  - Vault
 # SHSkins fournit le skin des têtes de joueurs ; sans lui, les têtes gardent le skin par défaut.
 softdepend:
   - PlaceholderAPI

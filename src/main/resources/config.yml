@@ -37,6 +37,17 @@
 # Les textes des messages, des saisies en dialogue et des confirmations sont dans messages.yml ; les menus (titres,
 # noms et descriptions des objets) restent ici avec leur disposition.
 #
+# Objets des menus (items et modèles) :
+#   material             Nom de l'objet du jeu.
+#   name-template        Nom, codes & ; accepte les placeholders du menu et ceux de PlaceholderAPI.
+#   lore-template        Lignes de la description, une par tiret.
+#   slots                Cases : une seule ("22"), une suite ("10-16"), ou une liste des deux.
+#   action               Ce que fait le clic (NONE pour un décor). Ne pas changer celle d'un bouton livré.
+#   command              Pour l'action COMMAND : commande du joueur, sans « / » (« console: » devant pour la console).
+#   glow                 true : l'objet brille. Sans cette ligne, seul un warp mis en avant brille.
+#   click-sound          Son à lui, écrit comme ceux de la section sons (sound, volume, pitch).
+#   custom-model-data    Numéro de modèle, pour un pack de ressources.
+#
 # Les têtes de joueurs des menus (liste des warps, informations sur l'île) portent le skin que SHSkins connaît pour ce
 # joueur, sans réglage ici ; sans SHSkins sur le serveur, elles gardent le skin par défaut.
 #
@@ -47,21 +58,39 @@
 # Un joueur déjà aveugle pour une autre raison n'est pas touché.
 aveugler-pendant-dialogues: true
 
-# Sons des menus : sound (nom Bukkit ou clé minecraft:..., none = aucun son), volume, pitch.
-# Un objet (click-sound) ou un menu (default-click-sound) peut garder son propre son { sound, volume, pitch } à la place.
+# Sons des menus : sound (nom du son, none = aucun son), volume, pitch. Un objet (click-sound) ou un menu entier
+# (default-click-sound) peut avoir son propre son à la place, écrit de la même façon.
 sons:
   # Page suivante ou précédente, sous-menu, retour, fermer (ouvrir le menu par la commande ne fait aucun bruit)
-  navigation: { sound: "ITEM_BOOK_PAGE_TURN", volume: 0.8, pitch: 1.0 }
+  navigation:
+    sound: "ITEM_BOOK_PAGE_TURN"
+    volume: 0.8
+    pitch: 1.0
   # Interrupteur allumé (warp rendu public)
-  clic: { sound: "UI_BUTTON_CLICK", volume: 0.25, pitch: 1.0 }
+  clic:
+    sound: "UI_BUTTON_CLICK"
+    volume: 0.25
+    pitch: 1.0
   # Interrupteur éteint (warp rendu privé)
-  clic-off: { sound: "UI_BUTTON_CLICK", volume: 0.25, pitch: 0.8 }
+  clic-off:
+    sound: "UI_BUTTON_CLICK"
+    volume: 0.25
+    pitch: 0.8
   # Action faite : emplacement redéfini, mise en avant achetée ou retirée, warp supprimé
-  validation: { sound: "ENTITY_EXPERIENCE_ORB_PICKUP", volume: 0.35, pitch: 1.2 }
+  validation:
+    sound: "ENTITY_EXPERIENCE_ORB_PICKUP"
+    volume: 0.35
+    pitch: 1.2
   # Action refusée : warp privé, île verrouillée ou bannie, pas assez d'argent, warp introuvable
-  refus: { sound: "ENTITY_VILLAGER_NO", volume: 0.6, pitch: 1.0 }
+  refus:
+    sound: "ENTITY_VILLAGER_NO"
+    volume: 0.6
+    pitch: 1.0
   # Le joueur vient d'être téléporté à un warp
-  teleportation: { sound: "ENTITY_ENDERMAN_TELEPORT", volume: 0.3, pitch: 1.0 }
+  teleportation:
+    sound: "ENTITY_ENDERMAN_TELEPORT"
+    volume: 0.3
+    pitch: 1.0
   # Une île en favori vient d'ouvrir un nouveau warp
   info:
     sound: "BLOCK_NOTE_BLOCK_HARP"
@@ -79,24 +108,31 @@ main-gui:
       material: "GRAY_STAINED_GLASS_PANE"
       name: "&r"
       action: "NONE"
-      slots: ["0-8", "45-53", "9", "17", "18", "26", "27", "35", "36", "44"]
+      slots:
+        - "0-8"
+        - "45-53"
+        - "9"
+        - "17"
+        - "18"
+        - "26"
+        - "27"
+        - "35"
+        - "36"
+        - "44"
     bouton_page_precedente:
       material: "ARROW"
-      name-template: "&cPage Précédente" # Utiliser name-template pour cohérence
-      lore-template: []
+      name-template: "&cPage Précédente"
       action: "PREVIOUS_PAGE"
       slots: "48"
     bouton_retour_ile_main:
       material: "PAPER"
       name-template: "&C⤾ Retour &7(Clic)"
-      lore-template: []
       action: "COMMAND"
       command: "is panel"
       slots: "49"
     bouton_page_suivante:
       material: "ARROW"
       name-template: "&aPage Suivante"
-      lore-template: []
       action: "NEXT_PAGE"
       slots: "50"
     # Choix d'une catégorie (warp-categories) : la liste ne montre plus que les warps rangés dedans
@@ -149,17 +185,32 @@ main-gui:
   dynamic-item-template:
     material: "PLAYER_HEAD"
     name-template: "&fWarps de &e%player_name%"
-    lore-template: ["&6%warp_count% &8ᴡᴀʀᴘѕ ᴘᴜʙʟɪᴄѕ", "%warp_names%", "", "%online_status%", "", "&8&o(( &e&oCliquez pour voir les warps &8&o))"]
+    lore-template:
+      - "&6%warp_count% &8ᴡᴀʀᴘѕ ᴘᴜʙʟɪᴄѕ"
+      - "%warp_names%"
+      - ""
+      - "%online_status%"
+      - ""
+      - "&8&o(( &e&oCliquez pour voir les warps &8&o))"
     action: "OPEN_PLAYER_WARPS"
     glow: false
   featured-dynamic-item-template:
     material: "PLAYER_HEAD"
     name-template: "&5&lMise en Avant &8| &fWarps de &d%player_name%"
-    lore-template: ["&d%warp_count% &8ᴡᴀʀᴘѕ ᴘᴜʙʟɪᴄѕ", "%warp_names%", "", "%online_status%", "", "&8&o(( &d&oCliquez pour voir les warps &8&o))"]
+    lore-template:
+      - "&d%warp_count% &8ᴡᴀʀᴘѕ ᴘᴜʙʟɪᴄѕ"
+      - "%warp_names%"
+      - ""
+      - "%online_status%"
+      - ""
+      - "&8&o(( &d&oCliquez pour voir les warps &8&o))"
     action: "OPEN_PLAYER_WARPS"
-    glow: true # S'assurer que le glow est bien true pour les featured
-    # glow-explicitly-false: false # S'il faut que le glow du template featured soit désactivable depuis la config
-  dynamic-slots: ["10-16", "19-25", "28-34", "37-43"]
+    glow: true
+  dynamic-slots:
+    - "10-16"
+    - "19-25"
+    - "28-34"
+    - "37-43"
   # Noms des warps publics écrits sur la tête d'un chef d'île, à la place de la ligne %warp_names% de sa description : les
   # warps mis en avant d'abord, puis les plus visités. Dans une recherche, ceux qui correspondent passent devant.
   warp-names:
@@ -395,7 +446,17 @@ player-warps-gui:
       material: "BLACK_STAINED_GLASS_PANE"
       name-template: "&r"
       action: "NONE"
-      slots: ["0-3", "5-8", "36-38", "42-44", "9", "17", "18", "26", "27", "35"]
+      slots:
+        - "0-3"
+        - "5-8"
+        - "36-38"
+        - "42-44"
+        - "9"
+        - "17"
+        - "18"
+        - "26"
+        - "27"
+        - "35"
     player_info_head:
       material: "PLAYER_HEAD"
       name-template: "&eInformations sur l'île de %target_player_name%"
@@ -405,8 +466,8 @@ player-warps-gui:
         - "&7Niveau &b%island_level_formatted%"
         - "&a%island_members_online%&7/&c%island_members_max% &7membres en ligne"
         - ""
-      action: "PLAYER_INFO_HEAD" # Action spéciale pour l'identifier
-      slots: "4" # Slot du milieu en haut
+      action: "PLAYER_INFO_HEAD"
+      slots: "4"
     bouton_page_precedente_pwg:
       material: "ARROW"
       name-template: "&cWarps Précédents"
@@ -423,13 +484,14 @@ player-warps-gui:
       action: "NEXT_PAGE"
       slots: "41"
   dynamic-item-template:
-    material: "ENDER_PEARL" # Peut être écrasé par l'icône du warp si définie
+    # objet d'un warp qui n'a pas d'icône à lui
+    material: "ENDER_PEARL"
     name-template: "&fWarp &6&l%warp_name%"
     lore-template:
       - ""
       - "%warp_description_line_1%"
       - "%warp_description_line_2%"
-      - "%warp_description_line_3%" # Ajouter plus de lignes si désiré
+      - "%warp_description_line_3%"
       - ""
       - "&7Visité &e%warp_visit_count% &7fois"
       - "&7Catégorie %warp_category%"
@@ -439,7 +501,8 @@ player-warps-gui:
     action: "TELEPORT_TO_WARP"
     glow: false
   featured-dynamic-item-template:
-    material: "NETHER_STAR" # Peut être écrasé par l'icône du warp
+    # objet d'un warp mis en avant qui n'a pas d'icône à lui
+    material: "NETHER_STAR"
     name-template: "&5&lEn Avant &8| &fWarp &d&l%warp_name%"
     lore-template:
       - "&8En avant jusqu'au &7%feature_expiry_date%"
@@ -454,10 +517,13 @@ player-warps-gui:
       - "&8&o(( &5&oClic Gauche pour s'y téléporter &8&o))"
       - "&8&o(( &5&oClic Droit pour gérer &8&o))"
     action: "TELEPORT_TO_WARP"
-    glow: true # Par défaut pour les featured
-  dynamic-slots: ["10-16", "19-25", "28-34"]
+    glow: true
+  dynamic-slots:
+    - "10-16"
+    - "19-25"
+    - "28-34"
 
-  # Ces boutons sont les TEMPLATES pour le GUI de confirmation de mise en avant
+  # Bouton qui confirme, dans le menu de confirmation (confirmation-gui) : mise en avant, puis son retrait
   feature-this-warp-button:
     material: "EMERALD_BLOCK"
     name-template: "&aMise en avant de &8\"&2%warp_name%&8\""
@@ -467,7 +533,7 @@ player-warps-gui:
       - "&7Coûte &e%cost% %vault_currency_name_plural%"
       - ""
       - "&8&o(( &a&oCliquez pour acheter la mise en avant &8&o))"
-    action: "CONFIRM_FEATURE_THIS_WARP" # Action pour le clic sur CE bouton dans le GUI de confirmation
+    action: "CONFIRM_FEATURE_THIS_WARP"
     glow: true
   unfeature-this-warp-button:
     material: "REDSTONE_BLOCK"
@@ -481,23 +547,31 @@ player-warps-gui:
     action: "CONFIRM_UNFEATURE_THIS_WARP"
     glow: false
 
-# --- GUI de Gestion d'un Warp Spécifique ---
+# Menu de gestion d'un warp (clic droit sur un warp de son île)
 manage-warp-gui:
   title: "&lWarps &r| Gérer &l%warp_name%"
   size: 36
-  max-lore-lines: 5 # Nombre maximum de lignes pour la description /setdesc
+  # nombre maximal de lignes de la description d'un warp
+  max-lore-lines: 5
   items:
     filler_manage_cadre:
       material: "BLACK_STAINED_GLASS_PANE"
-      name-template: "&r" # ou name: "&r"
+      name-template: "&r"
       action: "NONE"
-      slots: ["0-8", "27-30", "32-35", "9", "17", "18", "26"] # Slots pour cadre avec bouton retour au centre bas
+      slots:
+        - "0-8"
+        - "27-30"
+        - "32-35"
+        - "9"
+        - "17"
+        - "18"
+        - "26"
 
     bouton_retour_manage:
       material: "BARRIER"
       name-template: "&C⤾ Retour &7(Liste des warps)"
       action: "BACK"
-      slots: "31" # Centre bas pour size 36
+      slots: "31"
 
     bouton_set_icon_manage:
       material: "ITEM_FRAME"
@@ -546,10 +620,12 @@ manage-warp-gui:
       action: "EDIT_WARP_LOCATION"
       slots: "13"
     bouton_toggle_privacy_manage:
-      material: "%warp_status_material%" # Sera material-public ou material-private
-      material-private: "REDSTONE_BLOCK" # objet du bouton quand le warp est privé
-      material-public: "EMERALD_BLOCK" # objet du bouton quand le warp est public
-      name-template: "&eModifier la visibilité" # %warp_status_text% : Sera "Rendre Public" ou "Rendre Privé"
+      # %warp_status_material% : l'objet de material-private ou de material-public, selon le warp
+      material: "%warp_status_material%"
+      material-private: "REDSTONE_BLOCK"
+      material-public: "EMERALD_BLOCK"
+      # %warp_status_text% : ce que fera le clic (placeholders.make-public et make-private de messages.yml)
+      name-template: "&eModifier la visibilité"
       lore-template:
         - ""
         - "&7&l« &7Modifier la visibilité"
@@ -561,11 +637,13 @@ manage-warp-gui:
       action: "TOGGLE_WARP_PRIVACY"
       slots: "14"
     bouton_manage_feature_manage:
-      material: "%feature_status_material%" # Sera GOLD_BLOCK ou IRON_BLOCK (ou configurable)
-      material-featured: "GOLD_BLOCK" # Optionnel: si vous voulez spécifier les matériaux ici
-      material-not-featured: "DIAMOND_BLOCK" # Optionnel
-      # %feature_state% : en avant jusqu'à quand, ou pas encore (placeholders.feature-state-on et -off de messages.yml)
-      name-template: "&5Mise en avant du warp" # %feature_status_text%
+      # %feature_status_material% : l'objet de material-featured (déjà mis en avant) ou de material-not-featured
+      material: "%feature_status_material%"
+      material-featured: "GOLD_BLOCK"
+      material-not-featured: "DIAMOND_BLOCK"
+      # %feature_state% : en avant jusqu'à quand, ou pas encore (placeholders.feature-state-on et -off de messages.yml) ;
+      # %feature_status_text% : ce que fera le clic (placeholders.feature-add et feature-remove)
+      name-template: "&5Mise en avant du warp"
       lore-template:
         - ""
         - "&7&l« &7Gérer la mise en avant de ce warp &8&l»"
@@ -619,7 +697,7 @@ confirmation-gui:
   delete-confirm-material: "RED_WOOL"
   delete-cancel-material: "GREEN_WOOL"
 
-# --- Configuration de la Mise en Avant des Warps ---
+# Mise en avant payante d'un warp : il passe devant les autres dans la liste
 featured-warps:
   enabled: true
   # prix de la mise en avant (un warp privé ne peut pas être mis en avant)
