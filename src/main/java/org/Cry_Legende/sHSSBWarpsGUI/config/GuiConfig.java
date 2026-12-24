@@ -1,13 +1,12 @@
 package org.Cry_Legende.sHSSBWarpsGUI.config;
 
 import java.util.List;
-// import java.util.Map; // Map n'est plus utilisé pour staticItems
 
 public class GuiConfig {
     public final String title;
     public final int size;
     public final SoundConfig defaultClickSound;
-    public final List<ConfiguredItem> staticItems; // Remplacé Map<Integer, ItemConfig> par List<ConfiguredItem>
+    public final List<ConfiguredItem> staticItems;
 
     public final ItemConfig dynamicItemTemplate; // Pour les listes paginées (têtes, warps)
     public final ItemConfig featuredDynamicItemTemplate; // Pour les items dynamiques mis en avant

@@ -53,12 +53,7 @@ class ChatUtilsTest {
         assertEquals("Mon warp", ChatUtils.strip(ChatUtils.color("&a&lMon &r&7warp")));
         assertEquals("", ChatUtils.strip(ChatUtils.color("&x&1&2&3&4&5&6")));
         assertNull(ChatUtils.strip(null));
-        assertNull(ChatUtils.color((String) null));
-    }
-
-    @Test
-    void colorListKeepsOrder() {
-        assertEquals(List.of("§aun", "deux"), ChatUtils.color(List.of("&aun", "deux")));
+        assertNull(ChatUtils.color(null));
     }
 
     @Test

@@ -6,7 +6,7 @@
 
 *Menus des warps d'île SuperiorSkyblock2 : liste, téléportation, nom, icône et description.*
 
-<img src="https://img.shields.io/badge/Paper-26.3-f2a900?style=for-the-badge" alt="Paper 26.3"> <img src="https://img.shields.io/badge/Java-25-e76f00?style=for-the-badge" alt="Java 25"> <img src="https://img.shields.io/badge/SkyHand-Opale-3aa655?style=for-the-badge" alt="SkyHand Opale">
+<img src="https://img.shields.io/badge/Paper-26.4-f2a900?style=for-the-badge" alt="Paper 26.4"> <img src="https://img.shields.io/badge/Java-25-e76f00?style=for-the-badge" alt="Java 25"> <img src="https://img.shields.io/badge/SkyHand-Opale-3aa655?style=for-the-badge" alt="SkyHand Opale">
 
 </div>
 
@@ -137,9 +137,9 @@ plugins/SHSSBWarpsGUI/
 └── <a href="src/main/resources/messages.yml">messages.yml</a>   tous les textes : messages, gestion d'un warp, favoris, mise en avant, confirmations, textes des dialogues
 </pre>
 
-Données écrites par le plugin : `favorites.yml`, `warp_visits.yml`, `featured_warps.yml`, `warp_categories.yml` (catégories choisies) et `new_warps.yml` (heure du dernier nouveau warp annoncé de chaque île).
+Données écrites par le plugin : `favorites.yml`, `warp_visits.yml`, `featured_warps.yml`, `warp_categories.yml` (catégories choisies) et `new_warps.yml` (heure du dernier nouveau warp annoncé de chaque île). Un de ces fichiers devenu illisible est gardé à côté sous le nom `xxx.illisible`, et la console dit comment le remettre.
 
-Une option ou un texte qu'une version du plugin apporte est ajouté seul au `config.yml` ou au `messages.yml` du serveur, avec son commentaire, à côté des options voisines ; les valeurs, les commentaires et la mise en page du fichier du serveur ne changent pas (les objets d'exemple des menus et les catégories ne sont jamais recopiés dans une section qui existe déjà). Une clé qui manque encore est lue dans le fichier embarqué dans le jar. Quand `messages.yml` n'existe pas encore, il est créé avec les textes des sections de messages de `config.yml` quand elles s'y trouvent.
+Une option ou un texte qu'une version du plugin apporte est ajouté seul au `config.yml` ou au `messages.yml` du serveur, avec son commentaire, à côté des options voisines ; les valeurs, les commentaires et la mise en page du fichier du serveur ne changent pas (les objets d'exemple des menus et les catégories ne sont jamais recopiés dans une section qui existe déjà). Une clé qui manque encore est lue dans le fichier embarqué dans le jar.
 
 ## Compilation
 

@@ -323,7 +323,6 @@ public class MainWarpsGUI extends BaseGUI {
             baseItemConfig.command,
             baseItemConfig.customModelData,
             baseItemConfig.glow,
-            baseItemConfig.nbt,
             baseItemConfig.clickSound
         );
 

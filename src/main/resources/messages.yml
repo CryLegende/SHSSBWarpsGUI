@@ -12,7 +12,6 @@
 messages:
   no-permission-command: "&7&l« &f&lSH &8&l» &fCommande inconnue, essayez autre chose."
   no-permission-feature: "&7&l« &c&lSH &8&l» &7Seul le chef de l'île peut &cmettre ce warp en avant&7."
-  player-only-command: "&7&l« &c&lSH &8&l» &7Cette commande est réservée aux &cjoueurs&7."
   warp-not-found: "&7&l« &c&lSH &8&l» &7Le warp &c%warp_name% &7n'existe pas sur cette île.\n&7Les warps d'un joueur sont dans &c/is warps <pseudo>&7."
   island-not-found: "&7&l« &c&lSH &8&l» &7Cette île est &cintrouvable&7."
   # le joueur qui tape /is warp ou /is editwarp n'a pas d'île

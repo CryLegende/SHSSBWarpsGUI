@@ -3,7 +3,6 @@ package org.Cry_Legende.sHSSBWarpsGUI.hooks;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.PlayerNames;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.SkullMeta;
 
 import java.util.UUID;
@@ -18,13 +17,7 @@ public final class SkinHeads {
     private SkinHeads() {
     }
 
-    /**
-     * Pose le skin du joueur sur une tête existante ; le nom, la description et le reste de l'objet ne changent pas.
-     */
-    public static void apply(ItemStack head, OfflinePlayer player) {
-        head.editMeta(SkullMeta.class, meta -> apply(meta, player));
-    }
-
+    /** Pose le skin du joueur sur une tête ; le reste de l'objet ne change pas. */
     public static void apply(SkullMeta meta, OfflinePlayer player) {
         UUID uuid = player.getUniqueId();
         String name = PlayerNames.of(player);

@@ -137,13 +137,13 @@ public class GuiListener implements Listener {
                         itemFullConfig = cfgMgr.unfeatureWarpButtonConfig;
                         break;
                     case "DO_DELETE_WARP":
-                        itemFullConfig = new ItemConfig("RED_WOOL", "Suppr", Collections.emptyList(), "DO_DELETE_WARP", null, 0, false, null, null);
+                        itemFullConfig = new ItemConfig("RED_WOOL", "Suppr", Collections.emptyList(), "DO_DELETE_WARP", null, 0, false, null);
                         break;
                     case "BACK_FROM_CONFIRM_TO_PREVIOUS":
                     case "BACK":
                         List<String> cancelLore = cfgMgr.itemCancelLoreFeatureConfirmGui;
                         String cancelName = cfgMgr.itemCancelNameFeatureConfirmGui;
-                        itemFullConfig = new ItemConfig("BARRIER", cancelName, cancelLore, actionPDC, null, 0, false, null, null);
+                        itemFullConfig = new ItemConfig("BARRIER", cancelName, cancelLore, actionPDC, null, 0, false, null);
                         break;
                 }
             }

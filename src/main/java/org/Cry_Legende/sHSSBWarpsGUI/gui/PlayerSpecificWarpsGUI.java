@@ -48,10 +48,6 @@ public class PlayerSpecificWarpsGUI extends BaseGUI {
         this.warpOwnerOffline = warpOwner;
     }
 
-    public OfflinePlayer getWarpOwnerOffline() {
-        return warpOwnerOffline;
-    }
-
     @Override
     protected void createAndFillInventory() {
         if (guiConfig == null) {

@@ -82,7 +82,7 @@ public class CategoriesGUI extends BaseGUI {
             }
         }
         ItemConfig item = new ItemConfig("%category_icon%".equalsIgnoreCase(template.materialString) ? category.icon() : template.materialString,
-            template.nameTemplate, lore, template.action, template.command, template.customModelData, template.glow, template.nbt, template.clickSound);
+            template.nameTemplate, lore, template.action, template.command, template.customModelData, template.glow, template.clickSound);
         return buildItemFromConfig(item, viewer, placeholders, Map.of(CATEGORY_KEY, category.id()), null);
     }
 

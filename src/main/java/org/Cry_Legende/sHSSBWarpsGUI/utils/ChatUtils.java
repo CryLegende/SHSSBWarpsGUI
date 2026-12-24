@@ -1,15 +1,11 @@
 package org.Cry_Legende.sHSSBWarpsGUI.utils;
 
-import me.clip.placeholderapi.PlaceholderAPI;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextReplacementConfig;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
-import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
-import org.bukkit.Bukkit;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 
 import java.util.ArrayList;
@@ -41,14 +37,6 @@ public class ChatUtils {
             }
         }
         return new String(chars);
-    }
-
-    public static List<String> color(List<String> messages) {
-        List<String> colored = new ArrayList<>(messages.size());
-        for (String message : messages) {
-            colored.add(color(message));
-        }
-        return colored;
     }
 
     /** Texte sans ses codes de couleur ni de style (« § »). */
@@ -122,23 +110,6 @@ public class ChatUtils {
     /** Composant d'un objet relu en texte à codes « § » (description d'une icône de warp à modifier ou à recopier). */
     public static String legacy(Component component) {
         return LEGACY.serialize(component);
-    }
-
-    public static String setPlaceholders(OfflinePlayer player, String text) {
-        if (text == null) return null;
-        if (SHSSBWarpsGUI.getInstance().getPapiHook() != null && Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
-            return PlaceholderAPI.setPlaceholders(player, text);
-        }
-        return text;
-    }
-
-    public static List<String> setPlaceholders(OfflinePlayer player, List<String> texts) {
-        if (texts == null) return null;
-        List<String> result = new ArrayList<>(texts.size());
-        for (String line : texts) {
-            result.add(setPlaceholders(player, line));
-        }
-        return result;
     }
 
     /**

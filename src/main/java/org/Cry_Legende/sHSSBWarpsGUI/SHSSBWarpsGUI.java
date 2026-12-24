@@ -29,6 +29,7 @@ import org.Cry_Legende.sHSSBWarpsGUI.utils.ChatUtils;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.PlayerChatInput;
 import org.Cry_Legende.socle.DialogBlindness;
 import org.Cry_Legende.socle.FichierConfig;
+import org.Cry_Legende.socle.Socle;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -36,8 +37,6 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.InventoryHolder;
-import org.bukkit.permissions.Permission;
-import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
@@ -45,11 +44,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.Collection;
-import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.logging.Level;
 
 public class SHSSBWarpsGUI extends JavaPlugin {
 
@@ -93,7 +89,7 @@ public class SHSSBWarpsGUI extends JavaPlugin {
     public void onEnable() {
         instance = this;
         mainThread = Thread.currentThread();
-        registerPermissions();
+        Socle.demarrer(this);
 
         if (Bukkit.getPluginManager().getPlugin("SuperiorSkyblock2") == null) {
             getLogger().severe("SuperiorSkyblock2 n'est pas trouvé ! Le plugin va se désactiver.");
@@ -108,8 +104,6 @@ public class SHSSBWarpsGUI extends JavaPlugin {
             getLogger().warning("config.yml illisible, réglages du jar utilisés : " + e.getMessage());
             config = jarConfig();
         }
-        // Crée messages.yml au premier démarrage, avec les textes des anciennes sections de config.yml
-        Messages.prepare(this);
         try {
             texts = Messages.load(this);
         } catch (IOException | InvalidConfigurationException e) {
@@ -138,24 +132,6 @@ public class SHSSBWarpsGUI extends JavaPlugin {
         warpChunks.start();
         newWarps.start();
         closeMenus(true);
-    }
-
-    /**
-     * Déclare au serveur les permissions de plugin.yml qu'il ne connaît pas : un chargement à chaud (plugman load) ne
-     * les enregistre pas, et une permission « default: true » serait alors refusée aux joueurs. Rien à un démarrage normal.
-     */
-    private void registerPermissions() {
-        PluginManager pm = getServer().getPluginManager();
-        int added = 0;
-        for (Permission permission : getPluginMeta().getPermissions()) {
-            if (pm.getPermission(permission.getName()) == null) {
-                pm.addPermission(permission);
-                added++;
-            }
-        }
-        if (added > 0) {
-            getLogger().info(added + " permission(s) déclarée(s) au serveur, absentes après un chargement à chaud.");
-        }
     }
 
     /**

@@ -106,7 +106,7 @@ public class ManageWarpGUI extends BaseGUI {
                 if (!materialString.equals(itemCfg.materialString)) {
                     processedItemCfg = new ItemConfig(
                         materialString, itemCfg.nameTemplate, itemCfg.loreTemplate, itemCfg.action, itemCfg.command,
-                        itemCfg.customModelData, itemCfg.glow, itemCfg.nbt, itemCfg.clickSound
+                        itemCfg.customModelData, itemCfg.glow, itemCfg.clickSound
                     );
                 }
 
@@ -349,16 +349,14 @@ public class ManageWarpGUI extends BaseGUI {
         // Bouton Oui (Confirmer suppression)
         ItemConfig yesDeleteCfg = new ItemConfig(cfg.confirmGuiDeleteConfirmMaterial, cfg.text("delete-confirmation-gui-texts.confirm-button.name"),
             cfg.textList("delete-confirmation-gui-texts.confirm-button.lore"),
-            "DO_DELETE_WARP", null, 0, true, null,
-            null);
+            "DO_DELETE_WARP", null, 0, true, null);
         ItemStack yesDeleteItem = buildItemFromConfig(yesDeleteCfg, player, placeholders,
             Map.of(WARP_NAME_KEY, warpToManage.getName()), null);
 
         // Bouton Non (Annuler)
         ItemConfig noCancelCfg = new ItemConfig(cfg.confirmGuiDeleteCancelMaterial, cfg.text("delete-confirmation-gui-texts.cancel-button.name"),
             cfg.textList("delete-confirmation-gui-texts.cancel-button.lore"),
-            "BACK_FROM_CONFIRM_TO_PREVIOUS", null, 0, false, null,
-            null);
+            "BACK_FROM_CONFIRM_TO_PREVIOUS", null, 0, false, null);
         ItemStack noCancelItem = buildItemFromConfig(noCancelCfg, player, placeholders);
 
         confirmDeleteInv.setItem(cfg.confirmGuiConfirmSlot, yesDeleteItem);

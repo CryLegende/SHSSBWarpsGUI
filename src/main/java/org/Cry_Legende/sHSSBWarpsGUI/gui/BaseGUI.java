@@ -7,7 +7,6 @@ import org.Cry_Legende.sHSSBWarpsGUI.commands.IslandCommand;
 import org.Cry_Legende.sHSSBWarpsGUI.config.ConfiguredItem;
 import org.Cry_Legende.sHSSBWarpsGUI.config.GuiConfig;
 import org.Cry_Legende.sHSSBWarpsGUI.config.ItemConfig;
-import org.Cry_Legende.sHSSBWarpsGUI.config.SoundConfig;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpManager;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.ChatUtils;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.ItemStackBuilder;
@@ -27,7 +26,6 @@ import org.bukkit.persistence.PersistentDataType;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -221,25 +219,10 @@ public abstract class BaseGUI implements InventoryHolder {
         if ("COMMAND".equalsIgnoreCase(itemCfg.action) && itemCfg.command != null) {
             builder.setData(ITEM_COMMAND_KEY, itemCfg.command);
         }
-        if (itemCfg.nbt != null) {
-            for (Map.Entry<String, String> nbtEntry : itemCfg.nbt.entrySet()) {
-                builder.setData(new NamespacedKey(plugin, nbtEntry.getKey().toLowerCase(Locale.ROOT).replace(" ", "_")), nbtEntry.getValue());
-            }
-        }
         if (data != null) {
             data.forEach(builder::setData);
         }
         return builder.skin(skinOf).build();
-    }
-
-    protected SoundConfig getSoundConfigForItem(ItemConfig itemConfigFromLayoutOrTemplate) {
-        if (itemConfigFromLayoutOrTemplate != null && itemConfigFromLayoutOrTemplate.clickSound != null) {
-            return itemConfigFromLayoutOrTemplate.clickSound;
-        }
-        if (guiConfig != null && guiConfig.defaultClickSound != null) {
-            return guiConfig.defaultClickSound;
-        }
-        return null;
     }
 
     /**
@@ -277,14 +260,6 @@ public abstract class BaseGUI implements InventoryHolder {
         return lore.stream()
             .map(line -> parsePlaceholders(line, p, customPlaceholders))
             .collect(Collectors.toList());
-    }
-
-    protected void setItemPersistentData(ItemStack item, NamespacedKey key, String value) {
-        if (item == null || item.getType() == Material.AIR) return;
-        ItemMeta meta = item.getItemMeta();
-        if (meta == null) return;
-        meta.getPersistentDataContainer().set(key, PersistentDataType.STRING, value);
-        item.setItemMeta(meta);
     }
 
     protected String getItemPersistentData(ItemStack item, NamespacedKey key) {

@@ -278,7 +278,7 @@ public class FeaturedWarpsManager {
         placeholders.put("%owner_name%", ownerName);
 
         // PlaceholderAPI sur le modèle, puis les placeholders du plugin (un nom de warp ne passe jamais par PlaceholderAPI)
-        String message = ChatUtils.setPlaceholders(owner, plugin.getConfigManager().msgFeatureExpired);
+        String message = plugin.getPapiHook().setPlaceholders(owner, plugin.getConfigManager().msgFeatureExpired);
         for (Map.Entry<String, String> pEntry : placeholders.entrySet()) {
             message = message.replace(pEntry.getKey(), pEntry.getValue());
         }

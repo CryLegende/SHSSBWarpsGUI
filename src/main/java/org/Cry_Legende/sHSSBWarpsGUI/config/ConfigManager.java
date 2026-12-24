@@ -77,7 +77,6 @@ public class ConfigManager {
 
     public String msgNoPermissionCommand;
     public String msgNoPermissionFeature;
-    public String msgPlayerOnlyCommand;
     public String msgWarpNotFound;
     public String msgIslandNotFound;
     public String msgNoIsland;
@@ -158,7 +157,6 @@ public class ConfigManager {
 
         msgNoPermissionCommand = text("messages.no-permission-command");
         msgNoPermissionFeature = text("messages.no-permission-feature");
-        msgPlayerOnlyCommand = text("messages.player-only-command");
         msgWarpNotFound = text("messages.warp-not-found");
         msgIslandNotFound = text("messages.island-not-found");
         msgNoIsland = text("messages.no-island");
@@ -338,8 +336,8 @@ public class ConfigManager {
         if (section == null) {
             plugin.getLogger().warning("Section GUI '" + basePath + "' manquante! Une config par défaut minimale sera utilisée.");
             SoundConfig errorSound = null;
-            ItemConfig errorDynamic = (dynamicItemConfigPath != null) ? new ItemConfig(effectiveDefaultDynMat, "Erreur Template Dyn", Collections.emptyList(), effectiveDefaultDynAct, null, 0, false, null, null) : null;
-            ItemConfig errorFeatured = (featuredDynamicItemConfigPath != null) ? new ItemConfig(effectiveDefaultFeatMat, "Erreur Template Feat", Collections.emptyList(), effectiveDefaultFeatAct, null, 0, true, null, null) : null;
+            ItemConfig errorDynamic = (dynamicItemConfigPath != null) ? new ItemConfig(effectiveDefaultDynMat, "Erreur Template Dyn", Collections.emptyList(), effectiveDefaultDynAct, null, 0, false, null) : null;
+            ItemConfig errorFeatured = (featuredDynamicItemConfigPath != null) ? new ItemConfig(effectiveDefaultFeatMat, "Erreur Template Feat", Collections.emptyList(), effectiveDefaultFeatAct, null, 0, true, null) : null;
             List<Integer> defaultDynSlots = (dynamicSlotsConfigPath != null) ? getDefaultSlotsForGui(basePath, 27) : Collections.emptyList();
             return new GuiConfig("Erreur Config: " + basePath, 27, errorSound, new ArrayList<>(), errorDynamic, errorFeatured, defaultDynSlots);
         }
@@ -374,10 +372,9 @@ public class ConfigManager {
         ItemConfig dynamicItemTpl = (dynamicItemConfigPath != null) ? loadItemConfig(section.getConfigurationSection(dynamicItemConfigPath), effectiveDefaultDynMat, effectiveDefaultDynAct) : null;
         ItemConfig featuredDynamicItemTpl = (featuredDynamicItemConfigPath != null) ? loadItemConfig(section.getConfigurationSection(featuredDynamicItemConfigPath), effectiveDefaultFeatMat, effectiveDefaultFeatAct) : null;
 
+        // un warp mis en avant brille, sauf « glow: false »
         if (featuredDynamicItemTpl != null && dynamicItemConfigPath != null && section.isSet(featuredDynamicItemConfigPath) && !section.isSet(featuredDynamicItemConfigPath + ".glow")) {
-            if (!section.getBoolean(featuredDynamicItemConfigPath + ".glow-explicitly-false", false)) {
-                featuredDynamicItemTpl = new ItemConfig(featuredDynamicItemTpl.materialString, featuredDynamicItemTpl.nameTemplate, featuredDynamicItemTpl.loreTemplate, featuredDynamicItemTpl.action, featuredDynamicItemTpl.command, featuredDynamicItemTpl.customModelData, true, featuredDynamicItemTpl.nbt, featuredDynamicItemTpl.clickSound);
-            }
+            featuredDynamicItemTpl = new ItemConfig(featuredDynamicItemTpl.materialString, featuredDynamicItemTpl.nameTemplate, featuredDynamicItemTpl.loreTemplate, featuredDynamicItemTpl.action, featuredDynamicItemTpl.command, featuredDynamicItemTpl.customModelData, true, featuredDynamicItemTpl.clickSound);
         }
 
         List<Integer> dynamicSlots = (dynamicSlotsConfigPath != null) ? parseSlots(section.getStringList(dynamicSlotsConfigPath)) : Collections.emptyList();
@@ -390,7 +387,7 @@ public class ConfigManager {
 
     private ItemConfig loadItemConfig(ConfigurationSection section, String defaultMaterialOnError, String defaultActionOnError) {
         if (section == null) {
-            return new ItemConfig(defaultMaterialOnError, "Item Défaut (Section Null)", Collections.emptyList(), defaultActionOnError, null, 0, false, null, null);
+            return new ItemConfig(defaultMaterialOnError, "Item Défaut (Section Null)", Collections.emptyList(), defaultActionOnError, null, 0, false, null);
         }
 
         String material = section.getString("material", defaultMaterialOnError);
@@ -402,16 +399,7 @@ public class ConfigManager {
         int modelData = section.getInt("custom-model-data", 0);
         boolean glow = section.getBoolean("glow", false);
         SoundConfig sound = loadSoundConfig(section.getConfigurationSection("click-sound"), null);
-
-        Map<String, String> nbtMap = null;
-        ConfigurationSection nbtSection = section.getConfigurationSection("nbt");
-        if (nbtSection != null) {
-            nbtMap = new HashMap<>();
-            for (String key : nbtSection.getKeys(false)) {
-                nbtMap.put(key, nbtSection.getString(key));
-            }
-        }
-        return new ItemConfig(material, name, lore, action, command, modelData, glow, nbtMap, sound);
+        return new ItemConfig(material, name, lore, action, command, modelData, glow, sound);
     }
 
     private void loadSons() {
