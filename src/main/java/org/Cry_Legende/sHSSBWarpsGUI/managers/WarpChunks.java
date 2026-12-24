@@ -88,11 +88,8 @@ public final class WarpChunks implements Listener {
         }
         world.getChunkAtAsync(chunkX, chunkZ, true, true).whenComplete((chunk, error) -> {
             // en cas d'échec du chargement, la téléportation part quand même : SuperiorSkyblock2 charge alors le chunk
-            Runnable go = () -> launch(player, request, world, chunkX, chunkZ, keepTicks, warp);
-            if (Bukkit.isPrimaryThread()) {
-                go.run();
-            } else if (running) {
-                Bukkit.getScheduler().runTask(plugin, go);
+            if (running) {
+                plugin.onMain(() -> launch(player, request, world, chunkX, chunkZ, keepTicks, warp));
             }
         });
     }

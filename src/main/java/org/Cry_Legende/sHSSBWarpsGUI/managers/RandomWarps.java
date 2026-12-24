@@ -183,11 +183,7 @@ public final class RandomWarps {
                 throw e;
             }
         };
-        if (Bukkit.isPrimaryThread()) {
-            guarded.run();
-        } else if (plugin.isEnabled()) {
-            Bukkit.getScheduler().runTask(plugin, guarded);
-        } else {
+        if (!plugin.onMain(guarded)) {
             searching.remove(player.getUniqueId());
         }
     }

@@ -106,13 +106,7 @@ public class WarpManager {
                 collected.completeExceptionally(t);
             }
         });
-        return collected.thenApplyAsync(this::buildSortedData, runnable -> {
-            if (Bukkit.isPrimaryThread()) {
-                runnable.run();
-            } else if (plugin.isEnabled()) {
-                Bukkit.getScheduler().runTask(plugin, runnable);
-            }
-        });
+        return collected.thenApplyAsync(this::buildSortedData, plugin::onMain);
     }
 
     // Propriétaire d'île et ses warps publics, nom compris : le nom vient de SuperiorSkyblock2, sans accès disque

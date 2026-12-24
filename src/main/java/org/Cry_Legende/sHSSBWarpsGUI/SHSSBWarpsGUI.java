@@ -61,6 +61,7 @@ public class SHSSBWarpsGUI extends JavaPlugin {
     private static final long KEEP_AFTER_WARMUP_TICKS = 100L;
 
     private static SHSSBWarpsGUI instance;
+    private Thread mainThread;
     private ConfigManager configManager;
     // config.yml, avec les réglages du jar en valeurs par défaut
     private volatile YamlConfiguration config;
@@ -91,6 +92,7 @@ public class SHSSBWarpsGUI extends JavaPlugin {
     @Override
     public void onEnable() {
         instance = this;
+        mainThread = Thread.currentThread();
         registerPermissions();
 
         if (Bukkit.getPluginManager().getPlugin("SuperiorSkyblock2") == null) {
@@ -401,6 +403,24 @@ public class SHSSBWarpsGUI extends JavaPlugin {
 
     public PAPIHook getPapiHook() {
         return papiHook;
+    }
+
+    /**
+     * Lance {@code action} sur le fil principal : tout de suite si l'appel en vient, sinon au tick suivant. Bukkit.isPrimaryThread()
+     * ne suffit pas : il dit oui aussi sur le fil d'un monde, d'où revient par exemple le chargement d'un chunk.
+     *
+     * @return faux si le plugin est arrêté : l'action n'est alors jamais lancée
+     */
+    public boolean onMain(Runnable action) {
+        if (Thread.currentThread() == mainThread) {
+            action.run();
+            return true;
+        }
+        if (!isEnabled()) {
+            return false;
+        }
+        Bukkit.getScheduler().runTask(this, action);
+        return true;
     }
 
     /** Vrai si le joueur est en ligne et visible pour {@code viewer} (un joueur invisible ne l'est pas). */

@@ -299,17 +299,9 @@ public class IslandCommand {
                 return;
             }
             gui.open();
-        }, runnable -> {
-            if (Bukkit.isPrimaryThread()) {
-                runnable.run();
-            } else if (plugin.isEnabled()) {
-                Bukkit.getScheduler().runTask(plugin, runnable);
-            }
-        }).exceptionally(error -> {
+        }, plugin::onMain).exceptionally(error -> {
             plugin.getLogger().log(java.util.logging.Level.WARNING, "Impossible de construire la liste des warps pour " + player.getName(), error);
-            if (plugin.isEnabled()) {
-                Bukkit.getScheduler().runTask(plugin, () -> ChatUtils.sendMessage(player, plugin.getConfigManager().msgGenericError));
-            }
+            plugin.onMain(() -> ChatUtils.sendMessage(player, plugin.getConfigManager().msgGenericError));
             return null;
         });
     }

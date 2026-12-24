@@ -307,11 +307,7 @@ final class Dialogs implements Listener {
             // réponse illisible : traitée comme un champ vide
         }
         String value = text;
-        if (Bukkit.isPrimaryThread()) {
-            handle(player, id, value);
-        } else {
-            Bukkit.getScheduler().runTask(plugin, () -> handle(player, id, value));
-        }
+        plugin.onMain(() -> handle(player, id, value));
     }
 
     private void handle(Player player, Key id, String text) {
