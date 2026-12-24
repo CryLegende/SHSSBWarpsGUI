@@ -135,7 +135,7 @@ public class IslandCommand {
         }
         IslandWarp warp = WarpRules.find(island, joined(args, 0, words));
         String option = args[words].toLowerCase(Locale.ROOT);
-        String value = joined(args, words + 1, args.length);
+        String value = joined(args, words + 1, args.length).strip();
         switch (option) {
             case "confirmicon":
                 WarpRules.setIconFromHand(plugin, player, warp);
