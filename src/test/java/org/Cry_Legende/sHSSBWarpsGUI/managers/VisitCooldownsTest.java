@@ -59,6 +59,54 @@ class VisitCooldownsTest {
         assertEquals(0, cooldowns.size());
     }
 
+    /** Un jour de délai : une visite par joueur, la table ne garde que celles des dernières 24 heures. */
+    @Test
+    void oneVisitADayAndNothingOlderIsKept() {
+        long day = 86_400_000L;
+        VisitCooldowns cooldowns = new VisitCooldowns();
+        int counted = 0;
+        for (long now = 0; now < 3 * day; now += 60_000) {
+            if (cooldowns.tryStart(VISITOR, "chef:warp", now, day)) {
+                counted++;
+            }
+            cooldowns.tryStart(new UUID(1, now / 60_000), "chef:warp", now, day);
+            cooldowns.prune(now);
+            assertTrue(cooldowns.size() <= 1 + 1_440, cooldowns.size() + " visiteurs gardés");
+        }
+        assertEquals(3, counted);
+        cooldowns.prune(4 * day);
+        assertEquals(0, cooldowns.size());
+    }
+
+    /** Renommer un warp ne laisse pas ses visiteurs du jour compter à nouveau. */
+    @Test
+    void delayFollowsARenamedWarp() {
+        UUID owner = UUID.randomUUID();
+        VisitCooldowns cooldowns = new VisitCooldowns();
+        String shop = WarpVisitManager.cooldownId(owner, "shop");
+        String market = WarpVisitManager.cooldownId(owner, "market");
+        assertTrue(cooldowns.tryStart(VISITOR, shop, 0, 60_000));
+        cooldowns.rename(id -> id.equals(shop) ? market : id);
+        assertFalse(cooldowns.tryStart(VISITOR, market, 1_000, 60_000));
+        assertTrue(cooldowns.tryStart(VISITOR, market, 60_000, 60_000));
+        assertTrue(cooldowns.tryStart(VISITOR, shop, 1_000, 60_000), "un autre warp peut prendre l'ancien nom");
+    }
+
+    /** Céder l'île non plus ; les warps des autres îles gardent leur délai. */
+    @Test
+    void delayFollowsATransferredIsland() {
+        UUID oldOwner = UUID.randomUUID();
+        UUID newOwner = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        VisitCooldowns cooldowns = new VisitCooldowns();
+        assertTrue(cooldowns.tryStart(VISITOR, WarpVisitManager.cooldownId(oldOwner, "a:b"), 0, 60_000));
+        assertTrue(cooldowns.tryStart(VISITOR, WarpVisitManager.cooldownId(other, "a:b"), 0, 60_000));
+        cooldowns.rename(id -> WarpVisitManager.movedId(id, oldOwner, newOwner));
+        assertFalse(cooldowns.tryStart(VISITOR, WarpVisitManager.cooldownId(newOwner, "a:b"), 1_000, 60_000));
+        assertFalse(cooldowns.tryStart(VISITOR, WarpVisitManager.cooldownId(other, "a:b"), 1_000, 60_000));
+        assertTrue(cooldowns.tryStart(VISITOR, WarpVisitManager.cooldownId(oldOwner, "a:b"), 1_000, 60_000));
+    }
+
     @Test
     void manyThreadsStartingTheSameVisitCountItOnce() throws Exception {
         for (int round = 0; round < 200; round++) {

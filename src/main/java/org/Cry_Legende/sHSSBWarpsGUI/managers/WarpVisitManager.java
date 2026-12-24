@@ -51,6 +51,17 @@ public class WarpVisitManager {
         return warpName.toLowerCase(Locale.ROOT);
     }
 
+    /** Identifiant d'un warp dans les délais des visiteurs. */
+    static String cooldownId(UUID owner, String warpKey) {
+        return owner + ":" + warpKey;
+    }
+
+    /** Identifiant d'un warp après la cession de son île, le même pour celui d'une autre île. */
+    static String movedId(String id, UUID oldOwner, UUID newOwner) {
+        String before = cooldownId(oldOwner, "");
+        return id.startsWith(before) ? cooldownId(newOwner, id.substring(before.length())) : id;
+    }
+
     /**
      * YAML de warp_visits.yml : un nom de warp peut contenir un point, qui ne doit pas devenir un sous-chemin (« a.b »
      * serait écrit « a: b: » et son compteur perdu au chargement suivant).
@@ -150,8 +161,8 @@ public class WarpVisitManager {
     }
 
     /**
-     * Le warp a été renommé : son compteur passe au nouveau nom. Un compteur resté au nouveau nom (ancien warp supprimé
-     * du même nom) n'est pas celui de ce warp et disparaît.
+     * Le warp a été renommé : son compteur et les délais de ses visiteurs passent au nouveau nom. Un compteur resté au
+     * nouveau nom (ancien warp supprimé du même nom) n'est pas celui de ce warp et disparaît.
      */
     public void rename(UUID owner, String oldName, String newName) {
         String oldKey = key(oldName);
@@ -159,6 +170,8 @@ public class WarpVisitManager {
         if (oldKey.equals(newKey)) {
             return;
         }
+        String oldId = cooldownId(owner, oldKey);
+        cooldowns.rename(id -> id.equals(oldId) ? cooldownId(owner, newKey) : id);
         Map<String, Integer> warps = visitCounts.get(owner);
         boolean changed = false;
         if (warps != null) {
@@ -176,13 +189,14 @@ public class WarpVisitManager {
     }
 
     /**
-     * L'île a changé de chef : ses compteurs passent au nouveau chef. Pour un même nom de warp, le compteur de l'île
-     * remplace celui que le nouveau chef aurait gardé d'une ancienne île.
+     * L'île a changé de chef : ses compteurs et les délais de ses visiteurs passent au nouveau chef. Pour un même nom de
+     * warp, le compteur de l'île remplace celui que le nouveau chef aurait gardé d'une ancienne île.
      */
     public void moveOwner(UUID oldOwner, UUID newOwner) {
         if (oldOwner.equals(newOwner)) {
             return;
         }
+        cooldowns.rename(id -> movedId(id, oldOwner, newOwner));
         Map<String, Integer> moved = visitCounts.remove(oldOwner);
         if (moved != null && !moved.isEmpty()) {
             visitCounts.computeIfAbsent(newOwner, k -> new ConcurrentHashMap<>()).putAll(moved);
@@ -212,9 +226,8 @@ public class WarpVisitManager {
 
         UUID visitorUuid = visitor.getUniqueId();
         String warpKey = key(warp.getName());
-        String uniqueWarpId = ownerUuid + ":" + warpKey;
 
-        if (!cooldowns.tryStart(visitorUuid, uniqueWarpId, System.currentTimeMillis(),
+        if (!cooldowns.tryStart(visitorUuid, cooldownId(ownerUuid, warpKey), System.currentTimeMillis(),
                 plugin.getConfigManager().visitCounterCooldownSeconds * 1000L)) {
             return;
         }

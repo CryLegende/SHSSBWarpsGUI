@@ -411,8 +411,9 @@ categories-gui:
 # le délai de téléportation) ; les membres de l'île ne comptent pas.
 visit-counter:
   enabled: true
-  # délai, en secondes, avant qu'un même joueur compte à nouveau une visite du même warp
-  cooldown-seconds: 60
+  # délai, en secondes, avant qu'un même joueur compte à nouveau une visite du même warp (86400 : une visite par jour) ;
+  # il suit un warp renommé ou une île cédée, et repart de zéro au redémarrage du serveur
+  cooldown-seconds: 86400
 
 # Favoris : un shift-clic sur une tête de la liste ajoute ou retire le joueur des favoris. Seuls les favoris montrés
 # comptent dans la limite ; un favori dont le chef d'île n'a plus aucun warp public (warps supprimés ou rendus privés,

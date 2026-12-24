@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.UnaryOperator;
 
 /**
  * Délais avant qu'un même joueur compte à nouveau une visite du même warp. Utilisable depuis plusieurs fils : chaque joueur
@@ -29,6 +30,20 @@ final class VisitCooldowns {
             return table;
         });
         return started[0];
+    }
+
+    /**
+     * Des warps ont changé de nom ou de chef : leurs délais en cours suivent, sinon renommer un warp laisserait ses visiteurs
+     * du jour compter à nouveau. {@code newId} rend le nouvel identifiant d'un warp, ou le même s'il n'a pas changé.
+     */
+    void rename(UnaryOperator<String> newId) {
+        for (UUID visitor : expiries.keySet()) {
+            expiries.computeIfPresent(visitor, (id, warps) -> {
+                Map<String, Long> table = new HashMap<>();
+                warps.forEach((warp, expiry) -> table.merge(newId.apply(warp), expiry, Math::max));
+                return table;
+            });
+        }
     }
 
     /** Oublie les délais expirés : sans cela, la table grossirait avec chaque couple visiteur/warp. */
