@@ -10,12 +10,17 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.logging.Logger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Fichiers de données du plugin. Écriture : fichier temporaire puis remplacement, un arrêt brutal ne laisse jamais un fichier
  * à moitié écrit. Lecture : un fichier illisible est mis de côté, jamais effacé.
  */
 public final class AtomicFiles {
+
+    /** « line 3, column 6 » dans l'erreur du lecteur YAML. */
+    private static final Pattern LINE = Pattern.compile("line (\\d+)");
 
     private AtomicFiles() {
     }
@@ -36,7 +41,7 @@ public final class AtomicFiles {
             for (int i = 2; aside.exists(); i++) {
                 aside = new File(file.getPath() + ".illisible-" + i);
             }
-            String reason = String.valueOf(e.getMessage()).lines().findFirst().orElse("");
+            String reason = reason(e);
             try {
                 Files.move(file.toPath(), aside.toPath());
                 log.severe(file.getName() + " est illisible (" + reason + ") : gardé sous le nom " + aside.getName()
@@ -47,6 +52,17 @@ public final class AtomicFiles {
             }
         }
         return yaml;
+    }
+
+    /** La ligne où la lecture s'est arrêtée, sinon le début de l'erreur. */
+    static String reason(Exception e) {
+        String message = String.valueOf(e.getMessage());
+        Matcher line = LINE.matcher(message);
+        String last = null;
+        while (line.find()) {
+            last = line.group(1);
+        }
+        return last != null ? "ligne " + last : message.lines().findFirst().orElse("");
     }
 
     /** Écrit {@code content} en UTF-8 dans {@code target} (le dossier est créé s'il manque). Un seul appel à la fois par fichier. */

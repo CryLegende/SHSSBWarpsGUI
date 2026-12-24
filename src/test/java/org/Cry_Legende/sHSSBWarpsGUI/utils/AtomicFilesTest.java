@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHSSBWarpsGUI.utils;
 
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -11,6 +12,7 @@ import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AtomicFilesTest {
@@ -55,6 +57,16 @@ class AtomicFilesTest {
         assertTrue(target.exists());
         assertTrue(AtomicFiles.read(new File(dir, "absent.yml"), new YamlConfiguration(), log).getKeys(false).isEmpty());
         assertFalse(new File(dir, "absent.yml.illisible").exists());
+    }
+
+    /** Le staff lit à quelle ligne regarder. */
+    @Test
+    void unreadableFileNamesTheLine() {
+        YamlConfiguration yaml = new YamlConfiguration();
+        Exception broken = assertThrows(InvalidConfigurationException.class,
+            () -> yaml.loadFromString("a: 1\nb: 2\nfeatured-list:\n- a: [oubli\n"));
+        assertTrue(AtomicFiles.reason(broken).matches("ligne [45]"), AtomicFiles.reason(broken));
+        assertEquals("disque plein", AtomicFiles.reason(new java.io.IOException("disque plein")));
     }
 
     @Test
