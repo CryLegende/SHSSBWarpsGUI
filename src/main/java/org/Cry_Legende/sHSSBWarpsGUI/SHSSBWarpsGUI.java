@@ -27,6 +27,8 @@ import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpSearches;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpVisitManager;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.ChatUtils;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.PlayerChatInput;
+import org.Cry_Legende.socle.DialogBlindness;
+import org.Cry_Legende.socle.FichierConfig;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.configuration.InvalidConfigurationException;

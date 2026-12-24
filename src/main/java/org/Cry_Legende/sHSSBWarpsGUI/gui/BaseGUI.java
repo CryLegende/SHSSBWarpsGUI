@@ -1,7 +1,7 @@
 package org.Cry_Legende.sHSSBWarpsGUI.gui;
 
 import com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp;
-import org.Cry_Legende.sHSSBWarpsGUI.NomsJeu;
+import org.Cry_Legende.socle.NomsJeu;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
 import org.Cry_Legende.sHSSBWarpsGUI.commands.IslandCommand;
 import org.Cry_Legende.sHSSBWarpsGUI.config.ConfiguredItem;

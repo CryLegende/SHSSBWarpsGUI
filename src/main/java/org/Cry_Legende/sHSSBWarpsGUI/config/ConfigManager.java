@@ -1,6 +1,6 @@
 package org.Cry_Legende.sHSSBWarpsGUI.config;
 
-import org.Cry_Legende.sHSSBWarpsGUI.NomsJeu;
+import org.Cry_Legende.socle.NomsJeu;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.WarpSearch;
 import org.bukkit.Sound;

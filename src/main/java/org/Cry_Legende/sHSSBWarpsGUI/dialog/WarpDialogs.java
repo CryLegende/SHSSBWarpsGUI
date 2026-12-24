@@ -3,7 +3,7 @@ package org.Cry_Legende.sHSSBWarpsGUI.dialog;
 import com.bgsoftware.superiorskyblock.api.island.Island;
 import com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp;
 import net.kyori.adventure.text.Component;
-import org.Cry_Legende.sHSSBWarpsGUI.DialogBlindness;
+import org.Cry_Legende.socle.DialogBlindness;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
 import org.Cry_Legende.sHSSBWarpsGUI.config.ConfigManager;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.ChatUtils;
