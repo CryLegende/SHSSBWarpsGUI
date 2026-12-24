@@ -71,7 +71,7 @@ Les saisies s'ouvrent dans une fenêtre Minecraft avec les boutons **Valider** e
 - **Recherche** (bouton « Chercher un joueur » de la liste) : champ de texte ; sans résultat, la fenêtre revient avec le texte et la raison.
 - **Suppression** : fenêtre de confirmation Oui / Non à la place du menu de confirmation ; Non ou Échap revient au menu de gestion.
 
-Les erreurs s'affichent en rouge dans la fenêtre, qui se rouvre avec le texte déjà saisi. Le warp est revérifié au moment d'agir : île et warp toujours là, joueur membre de l'île ou `shssbwarpsgui.admin.editothers`.
+Les erreurs s'affichent en rouge dans la fenêtre, qui se rouvre avec le texte déjà saisi. Le warp est revérifié au moment d'agir : île et warp toujours là, joueur membre de l'île avec le droit de gérer les warps (`/is permissions`, Membre+ par défaut), ou `shssbwarpsgui.admin.editothers`.
 
 Les clients plus anciens, ou `dialogues.actif: false`, saisissent dans le chat (`annuler`, `fin`, `clear`, `//`) et gardent le menu de confirmation. Avec ViaVersion, le plugin lit la version du client (`dialogues.min-protocol`, 771 = 1.21.6) ; sans ViaVersion tous les clients reçoivent le dialogue. Le choix de l'icône (objet en main) et la mise en avant payante ne passent pas par ces fenêtres.
 
