@@ -29,7 +29,7 @@ public class ConfigManager {
     public FileConfiguration config;
 
     // Sons de la charte (section sons de config.yml) : navigation, clic, clic-off, validation, refus, teleportation
-    private final Map<String, SoundConfig> sons = new HashMap<>();
+    private volatile Map<String, SoundConfig> sons = Map.of();
 
     public GuiConfig mainGuiConfig;
     public GuiConfig playerWarpsGuiConfig;
@@ -136,9 +136,9 @@ public class ConfigManager {
         favoriteSlots = parseSlots(config.getStringList("favorites.slots"));
         favoriteSeparatorSlots = parseSlots(config.getStringList("favorites.separator-slots"));
 
-        confirmGuiSize = config.getInt("confirmation-gui.size");
-        confirmGuiConfirmSlot = config.getInt("confirmation-gui.confirm-slot");
-        confirmGuiCancelSlot = config.getInt("confirmation-gui.cancel-slot");
+        confirmGuiSize = menuSize("confirmation-gui.size", config.getInt("confirmation-gui.size"));
+        confirmGuiConfirmSlot = confirmSlot("confirmation-gui.confirm-slot", Math.min(11, confirmGuiSize - 2));
+        confirmGuiCancelSlot = confirmSlot("confirmation-gui.cancel-slot", Math.min(15, confirmGuiSize - 1));
         confirmGuiFillerMaterial = config.getString("confirmation-gui.filler-material");
         confirmGuiFeatureCancelMaterial = config.getString("confirmation-gui.feature-cancel-material");
         confirmGuiDeleteConfirmMaterial = config.getString("confirmation-gui.delete-confirm-material");
@@ -200,7 +200,7 @@ public class ConfigManager {
 
         featuredEnabled = config.getBoolean("featured-warps.enabled");
         featuredCost = Math.max(0, config.getDouble("featured-warps.cost"));
-        featuredDurationMillis = parseDuration(config.getString("featured-warps.duration"));
+        featuredDurationMillis = featuredDuration();
         featuredDurationFormat = config.getString("featured-warps.duration-format", "%d%j, %h%h, %m%m");
         featuredDateTimeFormat = config.getString("featured-warps.date-format", "dd/MM/yyyy HH:mm");
         msgFeaturedSuccess = text("featured-warps.messages.success");
@@ -227,6 +227,43 @@ public class ConfigManager {
         titleUnfeatureConfirmGui = text("feature-confirmation-gui-texts.title-unfeature");
         itemCancelNameFeatureConfirmGui = text("feature-confirmation-gui-texts.cancel-button.name");
         itemCancelLoreFeatureConfirmGui = textList("feature-confirmation-gui-texts.cancel-button.lore");
+    }
+
+    /** Taille d'un menu ; une taille que le jeu refuse est corrigée, sinon le menu ne s'ouvrirait jamais. */
+    private int menuSize(String path, int written) {
+        int size = validMenuSize(written);
+        if (size != written) {
+            plugin.getLogger().warning("config.yml, " + path + " : " + written + " cases, il faut 9, 18, 27, 36, 45 ou 54. " + size + " utilisées.");
+        }
+        return size;
+    }
+
+    /** Le multiple de 9 du dessus, entre 9 et 54. */
+    static int validMenuSize(int size) {
+        return Math.max(9, Math.min(54, (size + 8) / 9 * 9));
+    }
+
+    private int confirmSlot(String path, int fallback) {
+        int slot = config.getInt(path);
+        if (slot >= 0 && slot < confirmGuiSize) {
+            return slot;
+        }
+        plugin.getLogger().warning("config.yml, " + path + " : case " + slot + " hors du menu (0 à " + (confirmGuiSize - 1) + "), " + fallback + " utilisée.");
+        return fallback;
+    }
+
+    /** Durée d'une mise en avant ; illisible, celle du jar : jamais une mise en avant sans fin par une faute de frappe. */
+    private long featuredDuration() {
+        String written = config.getString("featured-warps.duration");
+        long millis = parseDuration(written);
+        if (millis > 0) {
+            return millis;
+        }
+        Configuration jar = config.getDefaults();
+        String fallback = jar == null ? "3d" : jar.getString("featured-warps.duration", "3d");
+        plugin.getLogger().warning("config.yml, featured-warps.duration : durée « " + written + " » illisible (exemples : 3d, 12h, 1w, permanent), "
+            + fallback + " utilisée.");
+        return parseDuration(fallback);
     }
 
     /** Catégories de warp-categories.list ; celles du jar si le fichier du serveur n'a pas cette section. */
@@ -276,7 +313,7 @@ public class ConfigManager {
     /** Objet du jeu écrit en config ({@code minecraft:x}, {@code x} ou ancien nom en capitales), ou {@code fallback}. */
     public org.bukkit.Material material(String name, org.bukkit.Material fallback) {
         org.bukkit.Material material = NomsJeu.materiau(name, plugin.getLogger(), "config.yml");
-        return material != null ? material : fallback;
+        return material != null && material.isItem() ? material : fallback;
     }
 
     public GuiConfig getManageWarpGuiConfig() {
@@ -308,7 +345,7 @@ public class ConfigManager {
         }
 
         String title = section.getString("title", "Inventaire " + basePath);
-        int size = section.getInt("size", 27);
+        int size = menuSize(basePath + ".size", section.getInt("size", 27));
         SoundConfig defaultSound = loadSoundConfig(section.getConfigurationSection("default-click-sound"), null);
 
         List<ConfiguredItem> staticItemsList = new ArrayList<>();
@@ -386,8 +423,7 @@ public class ConfigManager {
                 if (sound != null) loaded.put(key, sound);
             }
         }
-        sons.clear();
-        sons.putAll(loaded);
+        sons = Map.copyOf(loaded);
     }
 
     /** Joue au joueur le son sons.<categorie> du config.yml ; une catégorie absente ou sur « none » ne joue rien. */
@@ -512,16 +548,18 @@ public class ConfigManager {
         return format.format(new Date(timestamp));
     }
 
+    /** Durée en millisecondes (« 1w12h ») ; Long.MAX_VALUE / 2 pour « permanent », 0 pour un texte illisible. */
     public static long parseDuration(String durationStr) {
-        if (durationStr == null || durationStr.isEmpty() || "permanent".equalsIgnoreCase(durationStr) || "perm".equalsIgnoreCase(durationStr)) {
+        if (durationStr == null) {
+            return 0;
+        }
+        if ("permanent".equalsIgnoreCase(durationStr.strip()) || "perm".equalsIgnoreCase(durationStr.strip())) {
             return Long.MAX_VALUE / 2;
         }
         long totalMillis = 0;
-        Pattern pattern = Pattern.compile("(\\d+)([wdhms])");
-        Matcher matcher = pattern.matcher(durationStr.toLowerCase(Locale.ROOT));
-        boolean foundAny = false;
+        // neuf chiffres au plus : aucun dépassement possible
+        Matcher matcher = Pattern.compile("(\\d{1,9})([wdhms])").matcher(durationStr.toLowerCase(Locale.ROOT));
         while (matcher.find()) {
-            foundAny = true;
             long val = Long.parseLong(matcher.group(1));
             switch (matcher.group(2)) {
                 case "w":
@@ -540,9 +578,6 @@ public class ConfigManager {
                     totalMillis += TimeUnit.SECONDS.toMillis(val);
                     break;
             }
-        }
-        if (!foundAny) {
-            SHSSBWarpsGUI.getInstance().getLogger().warning("Impossible de parser la durée: '" + durationStr + "'.");
         }
         return totalMillis;
     }

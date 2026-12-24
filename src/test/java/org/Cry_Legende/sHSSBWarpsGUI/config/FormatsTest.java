@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FormatsTest {
 
@@ -24,6 +25,28 @@ class FormatsTest {
         assertEquals(TimeUnit.DAYS.toMillis(3), ConfigManager.parseDuration("3d"));
         assertEquals(TimeUnit.DAYS.toMillis(7) + TimeUnit.HOURS.toMillis(12), ConfigManager.parseDuration("1w12h"));
         assertEquals(Long.MAX_VALUE / 2, ConfigManager.parseDuration("permanent"));
+    }
+
+    /** Une faute de frappe dans la durée ne vend jamais une mise en avant sans fin. */
+    @Test
+    void unreadableDurationIsNotPermanent() {
+        for (String typo : new String[]{"", "3 jours", "3j", "0d", "abc", "99999999999999999999d x"}) {
+            long millis = ConfigManager.parseDuration(typo);
+            assertTrue(millis < Long.MAX_VALUE / 2, typo);
+        }
+        assertEquals(0, ConfigManager.parseDuration(null));
+        assertEquals(0, ConfigManager.parseDuration("3 jours"));
+        assertEquals(0, ConfigManager.parseDuration(""));
+    }
+
+    @Test
+    void menuSizes() {
+        assertEquals(27, ConfigManager.validMenuSize(27));
+        assertEquals(54, ConfigManager.validMenuSize(50));
+        assertEquals(54, ConfigManager.validMenuSize(60));
+        assertEquals(9, ConfigManager.validMenuSize(0));
+        assertEquals(9, ConfigManager.validMenuSize(-12));
+        assertEquals(36, ConfigManager.validMenuSize(28));
     }
 
     @Test

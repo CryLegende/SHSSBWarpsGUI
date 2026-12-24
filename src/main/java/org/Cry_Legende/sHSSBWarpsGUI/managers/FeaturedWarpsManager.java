@@ -160,7 +160,7 @@ public class FeaturedWarpsManager {
     public void addFeaturedWarp(UUID ownerUUID, String warpName) {
         long durationMillis = plugin.getConfigManager().featuredDurationMillis;
         long expiryTimestamp;
-        if (durationMillis >= Long.MAX_VALUE / 2 || durationMillis <= 0) {
+        if (durationMillis >= Long.MAX_VALUE / 2) {
             // durée « permanent »
             expiryTimestamp = Long.MAX_VALUE / 2;
         } else {

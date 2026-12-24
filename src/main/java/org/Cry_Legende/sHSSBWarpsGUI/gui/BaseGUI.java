@@ -204,8 +204,8 @@ public abstract class BaseGUI implements InventoryHolder {
         }
 
         Material mat = NomsJeu.materiau(itemCfg.materialString, null, null);
-        if (mat == null) {
-            plugin.getLogger().warning("Matériau invalide '" + itemCfg.materialString + "' pour item (nom template: '" + itemCfg.nameTemplate + "'). Utilisation de BARRIER.");
+        if (mat == null || !mat.isItem()) {
+            plugin.getLogger().warning("config.yml : « " + itemCfg.materialString + " » n'est pas un objet du jeu (bouton « " + itemCfg.nameTemplate + " »), BARRIER à la place.");
             mat = Material.BARRIER;
         }
         ItemStackBuilder builder = new ItemStackBuilder(mat)
