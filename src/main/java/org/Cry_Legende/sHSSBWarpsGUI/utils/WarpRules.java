@@ -159,6 +159,34 @@ public final class WarpRules {
         cfgMgr.play(player, "validation");
     }
 
+    /**
+     * L'objet en main devient l'icône du warp (bouton du menu et /is editwarp ... confirmicon) : son aspect seulement
+     * (sans sa description ni son contenu), la description du warp est gardée. Dit le résultat au joueur.
+     *
+     * @return false si le joueur n'a rien en main
+     */
+    public static boolean setIconFromHand(SHSSBWarpsGUI plugin, Player player, IslandWarp warp) {
+        ConfigManager cfgMgr = plugin.getConfigManager();
+        ItemStack itemInHand = player.getInventory().getItemInMainHand();
+        if (itemInHand.getType() == Material.AIR) {
+            ChatUtils.sendMessage(player, cfgMgr.text("messages.icon-empty-hand"));
+            return false;
+        }
+
+        ItemStack newIcon = WarpIcons.clean(itemInHand);
+        ItemMeta newMeta = newIcon.getItemMeta();
+        if (newMeta != null) {
+            ItemStack oldIcon = warp.getRawIcon();
+            ItemMeta oldMeta = oldIcon == null ? null : oldIcon.getItemMeta();
+            newMeta.lore(oldMeta != null && oldMeta.hasLore() ? oldMeta.lore() : null);
+            newIcon.setItemMeta(newMeta);
+        }
+
+        warp.setIcon(newIcon);
+        ChatUtils.sendMessage(player, cfgMgr.msgWarpIconSet.replace("%warp_name%", warp.getName()));
+        return true;
+    }
+
     // ------------------------------------------------------------------ îles et chefs d'île
 
     /** Joueur connu de SuperiorSkyblock2, ou null ; ne crée jamais de joueur. */

@@ -12,13 +12,9 @@ import org.Cry_Legende.sHSSBWarpsGUI.gui.PlayerSpecificWarpsGUI;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpManager;
 import org.Cry_Legende.sHSSBWarpsGUI.managers.WarpVisitManager;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.ChatUtils;
-import org.Cry_Legende.sHSSBWarpsGUI.utils.WarpIcons;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.WarpRules;
 import org.bukkit.Bukkit;
-import org.bukkit.Material;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -128,7 +124,7 @@ public class IslandCommand {
         }
         switch (option) {
             case "confirmicon":
-                handleConfirmIcon(player, warp);
+                WarpRules.setIconFromHand(plugin, player, warp);
                 break;
             case "rename":
                 if (args.length < 3) {
@@ -214,31 +210,6 @@ public class IslandCommand {
     }
 
     // ------------------------------------------------------------------ actions
-
-    /**
-     * L'objet en main devient l'icône du warp : son aspect seulement (sans sa description ni son contenu), la
-     * description du warp est gardée.
-     */
-    private void handleConfirmIcon(Player player, IslandWarp warp) {
-        ConfigManager cfgMgr = plugin.getConfigManager();
-        ItemStack itemInHand = player.getInventory().getItemInMainHand();
-        if (itemInHand.getType() == Material.AIR) {
-            ChatUtils.sendMessage(player, cfgMgr.text("messages.icon-empty-hand"));
-            return;
-        }
-
-        ItemStack newIcon = WarpIcons.clean(itemInHand);
-        ItemMeta newMeta = newIcon.getItemMeta();
-        if (newMeta != null) {
-            ItemStack oldIcon = warp.getRawIcon();
-            ItemMeta oldMeta = oldIcon == null ? null : oldIcon.getItemMeta();
-            newMeta.lore(oldMeta != null && oldMeta.hasLore() ? oldMeta.lore() : null);
-            newIcon.setItemMeta(newMeta);
-        }
-
-        warp.setIcon(newIcon);
-        ChatUtils.sendMessage(player, cfgMgr.msgWarpIconSet.replace("%warp_name%", warp.getName()));
-    }
 
     private void handleRenameWarp(Player player, Island island, IslandWarp warp, String newName) {
         ConfigManager cfgMgr = plugin.getConfigManager();

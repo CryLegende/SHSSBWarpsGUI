@@ -499,8 +499,8 @@ manage-warp-gui:
       name-template: "&bModifier l'icône"
       lore-template:
         - ""
-        - "&7&l« &7Modifier l'icône affichée"
-        - "&7pour ce warp &8&l»"
+        - "&7&l« &7L'objet que vous tenez en main"
+        - "&7devient l'icône &8&l»"
         - ""
         - "&8&o(( &b&oCliquez pour changer l'icône &8&o))"
       action: "EDIT_WARP_ICON"

@@ -337,7 +337,6 @@ public class GuiListener implements Listener {
             case "COMMAND":
             case "DELETE_WARP_CONFIRM":
             case "MANAGE_WARP_FEATURE":
-            case "EDIT_WARP_ICON":
             case "EDIT_WARP_NAME":
             case "EDIT_WARP_DESCRIPTION":
             case "EDIT_WARP_CATEGORY":

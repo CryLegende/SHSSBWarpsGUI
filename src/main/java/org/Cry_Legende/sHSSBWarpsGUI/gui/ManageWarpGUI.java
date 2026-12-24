@@ -157,9 +157,13 @@ public class ManageWarpGUI extends BaseGUI {
 
         switch (action.toUpperCase(Locale.ROOT)) {
             case "EDIT_WARP_ICON":
-                messageToSend = cfgMgr.instructionSetIcon.replace("%warp_name%", warpNameFromPDC);
-                ChatUtils.sendMessage(player, messageToSend);
-                player.closeInventory();
+                if (!WarpRules.setIconFromHand(plugin, player, this.warpToManage)) {
+                    cfgMgr.play(player, "refus");
+                    break;
+                }
+                cfgMgr.play(player, "validation");
+                refreshList(warpOwner.getUniqueId());
+                open();
                 break;
             case "EDIT_WARP_NAME":
                 // client 1.21.6+ : dialogue natif ; sinon (ou dialogues désactivés) saisie dans le chat comme avant

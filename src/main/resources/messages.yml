@@ -23,7 +23,6 @@ messages:
   pending-input-action-cancelled: "&7&l« &e&lSH &8&l» &7Saisie en attente &eannulée&7."
   max-lore-lines-reached: "&7&l« &c&lSH &8&l» &7La description a déjà &c%max_lines% lignes&7, le maximum."
   instruction-rename: "&7&l« &e&lSH &8&l» &7Tapez dans le chat le nouveau nom du warp.\n&e%max_length% caractères &7au plus, ou &cannuler&7."
-  instruction-seticon: "&7&l« &e&lSH &8&l» &7Prenez en main l'objet de la nouvelle icône,\n&7puis tapez &e/is editwarp %warp_name% confirmicon&7."
   instruction-setdesc: "&7&l« &e&lSH &8&l» &7Tapez la description du warp dans le chat.\n&7Une ligne par message, &e%max_lines% lignes &7au plus.\n&afin &7enregistre, &eclear &7efface tout, &cannuler &7arrête."
   usage: "&7&l« &e&lSH &8&l» &7Tapez &e/shssbwarpsgui <{commands}>&7."
   reloaded: "&7&l« &a&lSH &8&l» &7Configuration &arechargée&7."
@@ -57,7 +56,7 @@ messages:
   # %categories% noms des catégories de warp-categories (config.yml)
   editwarp-category-usage: "&7&l« &c&lSH &8&l» &7Tapez &c/is editwarp <warp> categorie <nom>&7,\n&7le nom est &c%categories%&7."
   editwarp-unknown-option: "&7&l« &c&lSH &8&l» &7Essayez &cconfirmicon&7, &crename &7ou &ccategorie&7."
-  icon-empty-hand: "&7&l« &c&lSH &8&l» &7Prenez en main l'objet qui servira d'&cicône&7."
+  icon-empty-hand: "&7&l« &c&lSH &8&l» &7Prenez en main l'objet qui servira d'&cicône&7,\n&7puis cliquez de nouveau."
   rename-invalid: "&7&l« &c&lSH &8&l» &7Nom &cvide ou trop long &7(&c%max_length% caractères &7au plus)."
   rename-exists: "&7&l« &c&lSH &8&l» &7Votre île a déjà un warp nommé &c%new_name%&7."
   # Saisie dans le chat : nom et description d'un warp (%line% ligne refusée, %count% lignes déjà saisies)

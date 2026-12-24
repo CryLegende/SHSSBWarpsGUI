@@ -90,7 +90,7 @@ public class ConfigManager {
     public String msgFeaturedSuccess, msgFeaturedRemoved, msgNotEnoughMoney, msgAlreadyFeatured, msgNotFeatured, msgFeaturePrivateWarp, msgFeatureExpired;
 
     public String msgWarpRenamed, msgWarpIconSet, msgWarpDescSet, msgWarpLocSet, msgWarpPrivacySet, msgWarpDeleted;
-    public String instructionRename, instructionSetIcon, instructionSetDesc;
+    public String instructionRename, instructionSetDesc;
 
     public String titleFeatureConfirmGui;
     public String titleUnfeatureConfirmGui;
@@ -165,7 +165,6 @@ public class ConfigManager {
         msgNotYourWarp = text("messages.not-your-warp");
         msgGenericError = text("messages.generic-error");
         instructionRename = text("messages.instruction-rename");
-        instructionSetIcon = text("messages.instruction-seticon");
         instructionSetDesc = text("messages.instruction-setdesc");
         msgActionCancelled = text("messages.action-cancelled");
         msgPendingInputActionCancelled = text("messages.pending-input-action-cancelled");
