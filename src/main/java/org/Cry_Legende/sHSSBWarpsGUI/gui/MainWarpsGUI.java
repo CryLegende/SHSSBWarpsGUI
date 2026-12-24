@@ -2,6 +2,7 @@ package org.Cry_Legende.sHSSBWarpsGUI.gui;
 
 import com.bgsoftware.superiorskyblock.api.island.Island;
 import com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp;
+import com.bgsoftware.superiorskyblock.api.wrappers.SuperiorPlayer;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
 import org.Cry_Legende.sHSSBWarpsGUI.config.ConfigManager;
 import org.Cry_Legende.sHSSBWarpsGUI.config.ItemConfig;
@@ -347,7 +348,9 @@ public class MainWarpsGUI extends BaseGUI {
             placeholders.put("%match_name%", ChatUtils.plain(hit.text(), names.maxLength()));
         }
         Island island = data.getIsland();
-        if (island != null && island.isLocked() && !WarpRules.seesPrivate(viewer, island)) {
+        SuperiorPlayer visitor = WarpRules.known(viewer.getUniqueId());
+        if (island != null && island.isLocked() && !WarpRules.seesPrivate(viewer, island)
+            && (visitor == null || !WarpRules.entersLocked(visitor, island))) {
             lore.add(names.locked());
             return;
         }

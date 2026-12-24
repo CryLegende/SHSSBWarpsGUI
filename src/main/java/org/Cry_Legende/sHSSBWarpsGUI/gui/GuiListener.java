@@ -482,7 +482,7 @@ public class GuiListener implements Listener {
             cfgMgr.play(player, "refus");
             return;
         }
-        if (island.isLocked() && !member && !bypass) {
+        if (island.isLocked() && !bypass && !WarpRules.entersLocked(sPlayer, island)) {
             ChatUtils.sendMessage(player, cfgMgr.text("messages.island-locked"));
             cfgMgr.play(player, "refus");
             return;

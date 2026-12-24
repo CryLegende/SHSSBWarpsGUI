@@ -357,6 +357,14 @@ public final class WarpRules {
         return superiorPlayer != null && island.isMember(superiorPlayer);
     }
 
+    /**
+     * Le joueur entre sur cette île même verrouillée : il en est membre, ou son rang (ami, coop) a le droit d'entrer sur une
+     * île fermée, comme le veut SuperiorSkyblock2.
+     */
+    public static boolean entersLocked(SuperiorPlayer visitor, Island island) {
+        return island.isMember(visitor) || island.hasPermission(visitor, IslandPrivilege.getByName("CLOSE_BYPASS"));
+    }
+
     /** Warps de l'île que le joueur peut voir : tous s'il voit les warps privés, les warps publics sinon. */
     public static List<IslandWarp> visibleWarps(Player viewer, Island island) {
         List<IslandWarp> warps = new ArrayList<>(island.getIslandWarps().values());
