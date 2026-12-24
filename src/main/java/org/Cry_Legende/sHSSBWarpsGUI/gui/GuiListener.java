@@ -500,6 +500,11 @@ public class GuiListener implements Listener {
         });
     }
 
+    /** Seul le chef de l'île met ses warps en avant, ou le staff pour lui. */
+    private static boolean mayFeature(Player player, UUID owner) {
+        return player.getUniqueId().equals(owner) || player.hasPermission("shssbwarpsgui.admin.featureothers");
+    }
+
     /** UUID écrit sur un objet du menu, ou null. */
     private static UUID uuid(String raw) {
         if (raw == null) {
@@ -530,7 +535,7 @@ public class GuiListener implements Listener {
             return;
         }
 
-        if (!player.getUniqueId().equals(ownerUUID) && !player.hasPermission("shssbwarpsgui.admin.featureothers")) {
+        if (!mayFeature(player, ownerUUID)) {
             ChatUtils.sendMessage(player, cfgMgr.msgNoPermissionFeature);
             cfgMgr.play(player, "refus");
             return;
@@ -615,6 +620,15 @@ public class GuiListener implements Listener {
             previousGuiToList.open();
             return;
         }
+        // fermée, ou permission retirée, pendant que la confirmation était ouverte
+        String refusal = isFeaturing && !cfgMgr.featuredEnabled ? cfgMgr.text("messages.featured-disabled")
+            : !mayFeature(player, ownerUUID) ? cfgMgr.msgNoPermissionFeature : null;
+        if (refusal != null) {
+            ChatUtils.sendMessage(player, refusal);
+            cfgMgr.play(player, "refus");
+            previousGuiToList.open();
+            return;
+        }
         OfflinePlayer warpOwner = Bukkit.getOfflinePlayer(ownerUUID);
 
         Map<String, String> placeholders = new HashMap<>();
@@ -632,8 +646,9 @@ public class GuiListener implements Listener {
         }
 
         if (isFeaturing) {
-            // le warp a pu disparaître ou devenir privé depuis l'ouverture du menu : un warp absent de la liste ne se paie pas
-            Island island = WarpRules.islandOf(ownerUUID);
+            // le warp a pu disparaître ou devenir privé, ou l'île changer de chef, depuis l'ouverture du menu : un warp absent
+            // de la liste ne se paie pas, et une mise en avant au nom d'un ancien chef ne se verrait nulle part
+            Island island = WarpRules.ownedIsland(ownerUUID);
             IslandWarp warp = island == null ? null : island.getWarp(warpName);
             if (warp == null) {
                 ChatUtils.sendMessage(player, cfgMgr.msgWarpNotFound.replace("%warp_name%", warpName));
