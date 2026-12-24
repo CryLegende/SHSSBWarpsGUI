@@ -149,6 +149,8 @@ Java 25 et Maven :
 mvn clean package
 ```
 
+Le pom parent et les classes communes viennent de [SHSocle](https://github.com/CryLegende/SHSocle) : `mvn install` dans son dossier avant la première compilation.
+
 Le jar est généré dans `target/` ; `mvn clean package` lance aussi les tests unitaires (`src/test`).
 
 Le plugin compile contre l'API de SHSkins : le jar de SHSkins doit d'abord être installé dans le dépôt Maven local (`mvn install` dans `SHSkins-Velocity`).
