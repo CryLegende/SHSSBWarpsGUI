@@ -87,10 +87,7 @@ public class FeaturedWarpsManager {
 
     public void loadFeaturedWarps() {
         featuredWarps.clear();
-        if (!featuredWarpsFile.isFile()) {
-            return;
-        }
-        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(featuredWarpsFile);
+        YamlConfiguration yaml = AtomicFiles.read(featuredWarpsFile, new YamlConfiguration(), plugin.getLogger());
         yaml.getStringList("featured-list").stream()
             .map(FeaturedWarpEntry::fromSaveString)
             .filter(Objects::nonNull)

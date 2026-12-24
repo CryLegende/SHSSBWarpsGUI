@@ -44,11 +44,8 @@ public final class WarpCategories {
     }
 
     private void load() {
-        if (!file.isFile()) {
-            return;
-        }
         // un nom de warp peut contenir un point : même lecture que les visites
-        ConfigurationSection owners = WarpVisitManager.readVisitsFile(file).getConfigurationSection("categories");
+        ConfigurationSection owners = AtomicFiles.read(file, WarpVisitManager.visitsYaml(), plugin.getLogger()).getConfigurationSection("categories");
         if (owners == null) {
             return;
         }

@@ -49,10 +49,7 @@ public class FavoritesManager {
 
     public synchronized void loadFavorites() {
         favorites.clear();
-        if (!file.isFile()) {
-            return;
-        }
-        YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration config = AtomicFiles.read(file, new YamlConfiguration(), plugin.getLogger());
         for (String key : config.getKeys(false)) {
             UUID viewer;
             try {

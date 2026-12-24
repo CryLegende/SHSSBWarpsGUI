@@ -7,7 +7,6 @@ import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.AtomicFiles;
 import org.Cry_Legende.sHSSBWarpsGUI.utils.WarpRules;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 
@@ -20,7 +19,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.logging.Level;
 
 /**
  * Compteurs de visites des warps, par chef d'île et par nom de warp (en minuscules). Une visite compte quand le joueur
@@ -63,24 +61,9 @@ public class WarpVisitManager {
         return yaml;
     }
 
-    /** warp_visits.yml lu avec {@link #visitsYaml()} ; un fichier illisible donne des compteurs vides, comme avant. */
-    public static YamlConfiguration readVisitsFile(File file) {
-        YamlConfiguration yaml = visitsYaml();
-        try {
-            yaml.load(file);
-        } catch (IOException | InvalidConfigurationException e) {
-            SHSSBWarpsGUI.getInstance().getLogger().log(Level.SEVERE, "warp_visits.yml illisible : " + e.getMessage());
-        }
-        return yaml;
-    }
-
     public void loadVisits() {
         visitCounts.clear();
-        if (!visitsFile.isFile()) {
-            return;
-        }
-        YamlConfiguration visitsConfig = readVisitsFile(visitsFile);
-        ConfigurationSection visitsSection = visitsConfig.getConfigurationSection("visits");
+        ConfigurationSection visitsSection = AtomicFiles.read(visitsFile, visitsYaml(), plugin.getLogger()).getConfigurationSection("visits");
         if (visitsSection == null) {
             return;
         }

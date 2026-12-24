@@ -214,10 +214,7 @@ public final class NewWarps implements Listener {
     }
 
     private void load() {
-        if (!file.isFile()) {
-            return;
-        }
-        ConfigurationSection section = YamlConfiguration.loadConfiguration(file).getConfigurationSection("new-warps");
+        ConfigurationSection section = AtomicFiles.read(file, new YamlConfiguration(), plugin.getLogger()).getConfigurationSection("new-warps");
         if (section == null) {
             return;
         }
