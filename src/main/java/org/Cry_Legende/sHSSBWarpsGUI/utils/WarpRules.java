@@ -14,9 +14,11 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * Règles partagées par la saisie dans le chat ({@link PlayerChatInput}), la saisie par dialogue, les commandes et les
@@ -85,12 +87,95 @@ public final class WarpRules {
         return RenameCheck.OK;
     }
 
+    // ------------------------------------------------------------------ textes tapés par un joueur
+
     /**
-     * Renomme le warp (nom déjà validé par {@link #checkRename}). Un simple changement de majuscules garde la même clé :
-     * SuperiorSkyblock2 refuserait de renommer le warp vers un nom qu'il porte déjà. Les visites et la mise en avant du
-     * warp suivent son nouveau nom.
+     * Nom saisi dans une fenêtre ou dans le chat, déjà validé par {@link #checkRename}. Il repart dans la commande
+     * /is editwarp du joueur : les filtres de texte du serveur le lisent, comme celui d'un /is setwarp, et peuvent le refuser.
      */
-    public static void rename(SHSSBWarpsGUI plugin, Island island, IslandWarp warp, String newName) {
+    public static void submitName(SHSSBWarpsGUI plugin, Player player, IslandWarp warp, String newName) {
+        if (!retype(player, warp, "rename", newName)) {
+            rename(plugin, player, warp, newName);
+        }
+    }
+
+    /** Description saisie dans une fenêtre ou dans le chat, lignes déjà validées : même chemin que {@link #submitName}. */
+    public static void submitDescription(SHSSBWarpsGUI plugin, Player player, IslandWarp warp, List<String> lines) {
+        if (lines.isEmpty() || !retype(player, warp, "description", String.join("//", lines))) {
+            applyDescription(plugin, player, warp, lines);
+        }
+    }
+
+    /** Faux si le joueur n'est pas de l'île du warp : /is editwarp ne la vise pas, le staff la modifie directement. */
+    private static boolean retype(Player player, IslandWarp warp, String option, String text) {
+        Island own = islandOf(player.getUniqueId());
+        if (own == null || !own.getUniqueId().equals(warp.getIsland().getUniqueId())) {
+            return false;
+        }
+        player.chat("/is editwarp " + typed(warp.getName()) + " " + option + " " + typed(text));
+        return true;
+    }
+
+    /** Le texte tel qu'un joueur peut le taper : le jeu déconnecte celui qui envoie un « § » ou un caractère de contrôle. */
+    static String typed(String text) {
+        StringBuilder typed = new StringBuilder(text.length());
+        for (char c : text.toCharArray()) {
+            if (c == '§') {
+                typed.append('&');
+            } else if (c >= 32 && c != 127) {
+                typed.append(c);
+            }
+        }
+        return typed.toString();
+    }
+
+    /** Warp de l'île dont le nom s'écrit ainsi dans une commande, ou null. */
+    public static IslandWarp find(Island island, String written) {
+        IslandWarp warp = island.getWarp(written);
+        if (warp != null) {
+            return warp;
+        }
+        for (IslandWarp other : island.getIslandWarps().values()) {
+            if (key(typed(other.getName())).equals(key(written))) {
+                return other;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Nombre de mots que prend le nom du warp au début de {@code args} : un nom peut avoir des espaces, et l'un peut être le
+     * début de l'autre. C'est le plus long nom connu suivi d'une option, sinon le plus long nom connu, sinon 0.
+     */
+    public static int nameWords(String[] args, Predicate<String> known, Collection<String> options) {
+        int longest = 0;
+        int followed = 0;
+        StringBuilder name = new StringBuilder();
+        for (int words = 1; words <= args.length && name.length() <= SSB_MAX_NAME_LENGTH; words++) {
+            name.append(words == 1 ? "" : " ").append(args[words - 1]);
+            if (known.test(name.toString())) {
+                longest = words;
+                if (words < args.length && options.contains(args[words].toLowerCase(Locale.ROOT))) {
+                    followed = words;
+                }
+            }
+        }
+        return followed > 0 ? followed : longest;
+    }
+
+    /** Renomme le warp (nom déjà validé par {@link #checkRename}) et le dit au joueur. */
+    public static void rename(SHSSBWarpsGUI plugin, Player player, IslandWarp warp, String newName) {
+        String oldName = warp.getName();
+        rename(plugin, warp.getIsland(), warp, newName);
+        ChatUtils.sendMessage(player, plugin.getConfigManager().msgWarpRenamed
+            .replace("%old_warp_name%", oldName).replace("%new_warp_name%", newName));
+    }
+
+    /**
+     * Un simple changement de majuscules garde la même clé : SuperiorSkyblock2 refuserait de renommer le warp vers un nom
+     * qu'il porte déjà. Les visites et la mise en avant du warp suivent son nouveau nom.
+     */
+    private static void rename(SHSSBWarpsGUI plugin, Island island, IslandWarp warp, String newName) {
         String oldName = warp.getName();
         if (key(oldName).equals(key(newName))) {
             warp.setName(newName);
@@ -104,7 +189,12 @@ public final class WarpRules {
     }
 
     public static int maxLoreLines(SHSSBWarpsGUI plugin) {
-        return plugin.getConfig().getInt("manage-warp-gui.max-lore-lines", 5);
+        return Math.max(1, plugin.getConfig().getInt("manage-warp-gui.max-lore-lines", 5));
+    }
+
+    /** Longueur maximale d'une ligne de description, codes couleur compris. */
+    public static int maxLoreLineLength(SHSSBWarpsGUI plugin) {
+        return Math.max(1, plugin.getConfig().getInt("dialogues.description.longueur-ligne-max", 256));
     }
 
     /**

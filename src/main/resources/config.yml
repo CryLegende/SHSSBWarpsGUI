@@ -7,9 +7,14 @@
 # Commandes joueur (sous-commandes de /is de SuperiorSkyblock2, interceptées par le plugin) :
 #   /is warps [joueur]                        Liste des warps de tous les joueurs, ou ceux de l'île d'un joueur.
 #   /is warp [nom]                            Warps de votre île, ou téléportation à l'un d'eux.
-#   /is editwarp <warp> <confirmicon|rename|categorie>  L'objet en main devient l'icône du warp, renomme le warp ou le
-#                                             range dans une catégorie.
-# Les warps privés ne sont visibles et utilisables que par les membres de l'île (et le staff).
+#   /is editwarp <warp> confirmicon           L'objet en main devient l'icône du warp.
+#   /is editwarp <warp> rename <nom>          Renomme le warp.
+#   /is editwarp <warp> description <texte>   Décrit le warp (// passe à la ligne).
+#   /is editwarp <warp> categorie <nom>       Range le warp dans une catégorie.
+# Les warps privés ne sont visibles et utilisables que par les membres de l'île (et le staff). Modifier un warp demande le
+# droit de créer un warp, le supprimer celui de supprimer un warp : le chef les donne à un rang dans /is permissions.
+# Un nom ou une description saisis dans le menu repassent par /is editwarp : le filtre de texte du serveur (SHGuard, commande
+# « is editwarp ») les lit comme le nom d'un /is setwarp.
 #
 # Administration (anciens noms : /swgadmin, /shssbwarps) :
 #   /shssbwarpsgui reload      Recharge config.yml et messages.yml ; si un fichier est illisible, l'ancienne

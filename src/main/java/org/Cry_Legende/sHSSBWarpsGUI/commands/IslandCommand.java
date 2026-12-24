@@ -29,6 +29,9 @@ import java.util.stream.Collectors;
 /** /is warps, /is warp et /is editwarp, interceptées avant SuperiorSkyblock2 par {@link CommandManager}. */
 public class IslandCommand {
 
+    /** Options de /is editwarp. */
+    private static final List<String> EDIT_OPTIONS = List.of("rename", "confirmicon", "description", "categorie");
+
     private final SHSSBWarpsGUI plugin;
 
     public IslandCommand(SHSSBWarpsGUI plugin) {
@@ -99,7 +102,10 @@ public class IslandCommand {
         plugin.warpHere(sPlayer, island, targetWarp, () -> cfg.play(player, "teleportation"));
     }
 
-    /** /is editwarp &lt;warp&gt; confirmicon | rename &lt;nom&gt; | categorie &lt;nom&gt;. */
+    /**
+     * /is editwarp &lt;warp&gt; confirmicon | rename &lt;nom&gt; | description &lt;texte&gt; | categorie &lt;nom&gt;. Le nom et la
+     * description saisis dans une fenêtre passent aussi par ici ({@link WarpRules#submitName}).
+     */
     public void handleEditWarpCommand(Player player, String[] args) {
         ConfigManager cfg = plugin.getConfigManager();
         if (!player.hasPermission("shssbwarpsgui.warp.edit")) {
@@ -115,31 +121,42 @@ public class IslandCommand {
             ChatUtils.sendMessage(player, cfg.text("messages.editwarp-usage"));
             return;
         }
-        String warpName = args[0];
-        String option = args[1].toLowerCase(Locale.ROOT);
-        IslandWarp warp = island.getWarp(warpName);
-        if (warp == null) {
-            ChatUtils.sendMessage(player, cfg.msgWarpNotFound.replace("%warp_name%", warpName));
+        int words = nameWords(island, args);
+        if (words == 0) {
+            ChatUtils.sendMessage(player, cfg.msgWarpNotFound.replace("%warp_name%", args[0]));
+            return;
+        }
+        if (words == args.length) {
+            ChatUtils.sendMessage(player, cfg.text("messages.editwarp-usage"));
             return;
         }
         if (!WarpRules.checkRight(plugin, player, island, WarpRules.Right.EDIT)) {
             return;
         }
+        IslandWarp warp = WarpRules.find(island, joined(args, 0, words));
+        String option = args[words].toLowerCase(Locale.ROOT);
+        String value = joined(args, words + 1, args.length);
         switch (option) {
             case "confirmicon":
                 WarpRules.setIconFromHand(plugin, player, warp);
                 break;
             case "rename":
-                if (args.length < 3) {
+                if (value.isEmpty()) {
                     ChatUtils.sendMessage(player, cfg.text("messages.editwarp-rename-usage").replace("%warp_name%", warp.getName()));
                     return;
                 }
-                handleRenameWarp(player, island, warp, String.join(" ", Arrays.copyOfRange(args, 2, args.length)));
+                handleRenameWarp(player, island, warp, value);
+                break;
+            case "description":
+                if (value.isEmpty()) {
+                    ChatUtils.sendMessage(player, cfg.text("messages.editwarp-description-usage").replace("%warp_name%", warp.getName()));
+                    return;
+                }
+                handleDescription(player, warp, value);
                 break;
             case "categorie":
             case "catégorie":
-                WarpCategory category = args.length < 3 ? null
-                    : plugin.getWarpCategories().find(String.join(" ", Arrays.copyOfRange(args, 2, args.length)));
+                WarpCategory category = value.isEmpty() ? null : plugin.getWarpCategories().find(value);
                 if (category == null) {
                     ChatUtils.sendMessage(player, cfg.text("messages.editwarp-category-usage")
                         .replace("%categories%", String.join("|", categoryIds())));
@@ -151,6 +168,14 @@ public class IslandCommand {
                 ChatUtils.sendMessage(player, cfg.text("messages.editwarp-unknown-option").replace("%option%", option));
                 break;
         }
+    }
+
+    private static int nameWords(Island island, String[] args) {
+        return WarpRules.nameWords(args, name -> WarpRules.find(island, name) != null, EDIT_OPTIONS);
+    }
+
+    private static String joined(String[] args, int from, int to) {
+        return from >= to ? "" : String.join(" ", Arrays.copyOfRange(args, from, to));
     }
 
     // ------------------------------------------------------------------ complétion
@@ -186,22 +211,19 @@ public class IslandCommand {
         Island island = WarpRules.islandOf(player.getUniqueId());
         if (island == null) return Collections.emptyList();
 
+        String input = args[args.length - 1].toLowerCase(Locale.ROOT);
         if (args.length == 1) {
-            String input = args[0].toLowerCase(Locale.ROOT);
             return island.getIslandWarps().keySet().stream()
                 .filter(warpName -> warpName.toLowerCase(Locale.ROOT).startsWith(input))
                 .collect(Collectors.toList());
         }
 
-        if (args.length == 2) {
-            String input = args[1].toLowerCase(Locale.ROOT);
-            return Arrays.asList("rename", "confirmicon", "categorie").stream()
-                .filter(opt -> opt.startsWith(input))
-                .collect(Collectors.toList());
+        int words = nameWords(island, args);
+        if (words > 0 && args.length == words + 1) {
+            return EDIT_OPTIONS.stream().filter(opt -> opt.startsWith(input)).collect(Collectors.toList());
         }
 
-        if (args.length == 3 && args[1].equalsIgnoreCase("categorie")) {
-            String input = args[2].toLowerCase(Locale.ROOT);
+        if (words > 0 && args.length == words + 2 && args[words].equalsIgnoreCase("categorie")) {
             return categoryIds().stream().filter(id -> id.toLowerCase(Locale.ROOT).startsWith(input)).collect(Collectors.toList());
         }
 
@@ -226,9 +248,21 @@ public class IslandCommand {
             ChatUtils.sendMessage(player, cfgMgr.text("messages.rename-exists").replace("%new_name%", newName));
             return;
         }
-        String oldName = warp.getName();
-        WarpRules.rename(plugin, island, warp, newName);
-        ChatUtils.sendMessage(player, cfgMgr.msgWarpRenamed.replace("%old_warp_name%", oldName).replace("%new_warp_name%", newName));
+        WarpRules.rename(plugin, player, warp, newName);
+    }
+
+    /** « // » sépare deux lignes ; mêmes limites que la fenêtre de saisie. */
+    private void handleDescription(Player player, IslandWarp warp, String text) {
+        ConfigManager cfgMgr = plugin.getConfigManager();
+        int maxLines = WarpRules.maxLoreLines(plugin);
+        List<String> lines = WarpRules.toLoreLines(text);
+        // la couleur ajoutée devant une ligne ne compte pas dans sa longueur
+        int maxLength = (WarpRules.maxLoreLineLength(plugin) + "&7".length()) * maxLines;
+        if (lines.size() > maxLines || lines.stream().mapToInt(String::length).sum() > maxLength) {
+            ChatUtils.sendMessage(player, cfgMgr.msgMaxLoreLinesReached.replace("%max_lines%", String.valueOf(maxLines)));
+            return;
+        }
+        WarpRules.applyDescription(plugin, player, warp, lines);
     }
 
     /**

@@ -55,11 +55,12 @@ messages:
   # /is warps, /is warp et /is editwarp (%player% pseudo tapé, %option% option tapée, %new_name% nom tapé)
   player-never-played: "&7&l« &c&lSH &8&l» &c%player% &7n'a jamais joué sur le serveur."
   no-warps-on-island: "&7&l« &c&lSH &8&l» &7Votre île n'a &caucun warp&7."
-  editwarp-usage: "&7&l« &c&lSH &8&l» &7Tapez &c/is editwarp <warp> confirmicon&7,\n&crename <nom> &7ou &ccategorie <nom>&7."
+  editwarp-usage: "&7&l« &c&lSH &8&l» &7Tapez &c/is editwarp <warp> confirmicon&7,\n&crename <nom>&7, &cdescription <texte> &7ou &ccategorie <nom>&7."
   editwarp-rename-usage: "&7&l« &c&lSH &8&l» &7Tapez &c/is editwarp %warp_name% rename <nom>&7."
+  editwarp-description-usage: "&7&l« &c&lSH &8&l» &7Tapez &c/is editwarp %warp_name%\n&cdescription <texte>&7, &c// &7passe à la ligne suivante."
   # %categories% noms des catégories de warp-categories (config.yml)
   editwarp-category-usage: "&7&l« &c&lSH &8&l» &7Tapez &c/is editwarp <warp> categorie <nom>&7,\n&7le nom est &c%categories%&7."
-  editwarp-unknown-option: "&7&l« &c&lSH &8&l» &7Essayez &cconfirmicon&7, &crename &7ou &ccategorie&7."
+  editwarp-unknown-option: "&7&l« &c&lSH &8&l» &7Essayez &cconfirmicon&7, &crename&7, &cdescription&7, &ccategorie&7."
   icon-empty-hand: "&7&l« &c&lSH &8&l» &7Prenez en main l'objet qui servira d'&cicône&7,\n&7puis cliquez de nouveau."
   rename-invalid: "&7&l« &c&lSH &8&l» &7Nom &cvide ou trop long &7(&c%max_length% caractères &7au plus)."
   rename-exists: "&7&l« &c&lSH &8&l» &7Votre île a déjà un warp nommé &c%new_name%&7."

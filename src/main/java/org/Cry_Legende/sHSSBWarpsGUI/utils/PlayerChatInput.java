@@ -137,22 +137,16 @@ public class PlayerChatInput implements Listener {
                             return;
                         }
 
-                        String oldName = actionInfo.warp.getName();
-                        WarpRules.rename(plugin, island, actionInfo.warp, input);
-
-                        messageToSend = cfgMgr.msgWarpRenamed
-                            .replace("%old_warp_name%", oldName)
-                            .replace("%new_warp_name%", input);
-                        ChatUtils.sendMessage(player, messageToSend);
                         pendingActions.remove(playerId);
+                        WarpRules.submitName(plugin, player, actionInfo.warp, input);
                         break;
 
                     case SET_WARP_DESCRIPTION_LINE:
-                        int maxLoreLines = plugin.getConfig().getInt("manage-warp-gui.max-lore-lines", 5);
+                        int maxLoreLines = WarpRules.maxLoreLines(plugin);
 
                         if (input.equalsIgnoreCase("fin")) {
-                            WarpRules.applyDescription(plugin, player, actionInfo.warp, actionInfo.currentLoreInput);
                             pendingActions.remove(playerId);
+                            WarpRules.submitDescription(plugin, player, actionInfo.warp, actionInfo.currentLoreInput);
                         } else if (input.equalsIgnoreCase("clear")) {
                             actionInfo.currentLoreInput.clear();
                             ChatUtils.sendMessage(player, cfgMgr.text("messages.chat-desc-cleared"));

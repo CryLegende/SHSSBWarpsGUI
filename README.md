@@ -56,6 +56,8 @@ Un clic sur un warp passe par la téléportation de SuperiorSkyblock2 : son dél
 
 La mise en avant payante est refusée pour un warp privé ou supprimé entre-temps. Une icône de warp (`/is editwarp <warp> confirmicon`) garde l'aspect de l'objet en main mais pas son contenu (boîte de shulker, sac, livre) : rien de lourd ne part dans le menu des visiteurs. Dans le menu de gestion, le bouton « Modifier l'icône » fait la même chose au clic, sans commande à taper.
 
+Modifier un warp (menu de gestion, fenêtre, chat ou commande) demande sur l'île le droit de `/is setwarp`, le supprimer celui de `/is delwarp` : le chef les donne à un rang dans `/is permissions`. Ils sont relus au moment d'agir. Le staff qui a `shssbwarpsgui.admin.editothers` n'en a pas besoin. Un nom ou une description saisis dans une fenêtre ou dans le chat repassent par `/is editwarp` : le filtre de texte du serveur (SHGuard, qui doit connaître la commande `is editwarp`) les lit comme le nom d'un `/is setwarp`.
+
 ### Têtes de joueurs
 
 Les têtes des menus (une par joueur dans la liste des warps, celle des informations sur l'île) portent le skin du joueur tel que [SHSkins](https://github.com/CryLegende/SHSkins) le connaît : le serveur est en mode hors ligne, et le skin d'un joueur n'est pas celui du compte Mojang du même nom. SHSkins garde les skins en mémoire sur chaque serveur : la tête est complète dès l'ouverture du menu, sans requête réseau ni fichier de cache. Sans SHSkins, ou pour un joueur qu'il ne connaît pas, la tête garde le skin par défaut.
@@ -92,6 +94,7 @@ Commandes joueur : ce sont des sous-commandes de `/is` de SuperiorSkyblock2, int
 | `/is warp [nom]` | — | Warps de votre île, ou téléportation à l'un d'eux. | `shssbwarpsgui.warp.self`, `shssbwarpsgui.warp.teleport` |
 | `/is editwarp <warp> confirmicon` | — | L'objet en main devient l'icône du warp. | `shssbwarpsgui.warp.edit` |
 | `/is editwarp <warp> rename <nom>` | — | Renomme le warp. | `shssbwarpsgui.warp.edit` |
+| `/is editwarp <warp> description <texte>` | — | Décrit le warp, `//` passe à la ligne. | `shssbwarpsgui.warp.edit` |
 | `/is editwarp <warp> categorie <nom>` | — | Range le warp dans une catégorie. | `shssbwarpsgui.warp.edit` |
 
 Administration :
@@ -111,7 +114,7 @@ Les sous-commandes d'administration marchent aussi depuis la console. Le bouton 
 | `shssbwarpsgui.warps.list.other` | Voir les warps de l'île d'un autre joueur avec `/is warps <pseudo>`. | `true` |
 | `shssbwarpsgui.warp.self` | Voir les warps de son île avec `/is warp`. | `true` |
 | `shssbwarpsgui.warp.teleport` | Se téléporter à un warp de son île avec `/is warp <nom>`. | `true` |
-| `shssbwarpsgui.warp.edit` | Changer l'icône, le nom ou la catégorie d'un warp de son île avec `/is editwarp`. | `true` |
+| `shssbwarpsgui.warp.edit` | Changer l'icône, le nom, la description ou la catégorie d'un warp de son île avec `/is editwarp`. | `true` |
 | `shssbwarpsgui.admin` | Toutes les sous-commandes de `/shssbwarpsgui` (parent de `admin.reload`, `admin.featured`). | `op` |
 | `shssbwarpsgui.admin.reload` | `/shssbwarpsgui reload`. | `op` |
 | `shssbwarpsgui.admin.featured` | `/shssbwarpsgui featured`. | `op` |

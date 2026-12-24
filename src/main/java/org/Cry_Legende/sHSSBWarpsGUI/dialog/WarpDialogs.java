@@ -156,11 +156,7 @@ public final class WarpDialogs {
             rename(player, current, value, text("erreurs.nom-existe", "%new_name%", input), fallback);
             return;
         }
-        String oldName = current.getName();
-        WarpRules.rename(plugin, island, current, input);
-        ChatUtils.sendMessage(player, cfgMgr.msgWarpRenamed
-            .replace("%old_warp_name%", oldName)
-            .replace("%new_warp_name%", input));
+        WarpRules.submitName(plugin, player, current, input);
     }
 
     // ------------------------------------------------------------------ description
@@ -172,20 +168,21 @@ public final class WarpDialogs {
         return description(player, warp, null, null, fallback);
     }
 
-    private int lineMax() {
-        return Math.max(1, plugin.getConfig().getInt("dialogues.description.longueur-ligne-max", 256));
-    }
-
     private boolean description(Player player, IslandWarp warp, String typed, String error, Runnable fallback) {
-        int maxLines = Math.max(1, WarpRules.maxLoreLines(plugin));
+        int maxLines = WarpRules.maxLoreLines(plugin);
         String[] vars = {"%warp_name%", warp.getName(), "%max_lines%", String.valueOf(maxLines)};
         String initial = typed != null ? typed
             : plugin.getConfig().getBoolean("dialogues.description.pre-remplir", true) ? currentDescription(warp, maxLines) : "";
         Dialogs.Screen screen = new Dialogs.Screen(text("description.titre", vars), lines("description.corps", vars), error,
-            new Dialogs.Field(text("description.champ", vars), initial, lineMax() * maxLines + maxLines - 1, maxLines,
+            new Dialogs.Field(text("description.champ", vars), initial, descriptionMax(maxLines), maxLines,
                 plugin.getConfig().getInt("dialogues.description.hauteur", 100)),
             text("boutons.valider"), text("boutons.annuler"));
         return engine.show(player, "description", screen, (p, confirmed, value) -> onDescription(p, warp, confirmed, value, fallback), fallback);
+    }
+
+    /** Longueur maximale du champ : une ligne de chat par ligne de description, et les retours à la ligne. */
+    private int descriptionMax(int maxLines) {
+        return WarpRules.maxLoreLineLength(plugin) * maxLines + maxLines - 1;
     }
 
     /**
@@ -216,9 +213,8 @@ public final class WarpDialogs {
             return;
         }
         String input = value == null ? "" : value;
-        int maxLines = Math.max(1, WarpRules.maxLoreLines(plugin));
-        // même plafond que le chat : au plus une ligne de chat par ligne de description
-        if (input.length() > lineMax() * maxLines + maxLines - 1) {
+        int maxLines = WarpRules.maxLoreLines(plugin);
+        if (input.length() > descriptionMax(maxLines)) {
             description(player, current, value, text("erreurs.description-trop-longue"), fallback);
             return;
         }
@@ -227,7 +223,7 @@ public final class WarpDialogs {
             description(player, current, value, text("erreurs.description-lignes", "%max_lines%", String.valueOf(maxLines)), fallback);
             return;
         }
-        WarpRules.applyDescription(plugin, player, current, descriptionLines);
+        WarpRules.submitDescription(plugin, player, current, descriptionLines);
     }
 
     // ------------------------------------------------------------------ suppression

@@ -33,7 +33,7 @@ permissions:
     description: Se téléporter à un warp de son île avec /is warp <nom>.
     default: true
   shssbwarpsgui.warp.edit:
-    description: Changer l'icône, le nom ou la catégorie d'un warp de son île avec /is editwarp.
+    description: Changer l'icône, le nom, la description ou la catégorie d'un warp de son île avec /is editwarp.
     default: true
   shssbwarpsgui.admin:
     description: Toutes les sous-commandes de /shssbwarpsgui (reload, featured).
