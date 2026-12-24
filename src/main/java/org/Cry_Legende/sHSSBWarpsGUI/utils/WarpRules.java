@@ -2,6 +2,7 @@ package org.Cry_Legende.sHSSBWarpsGUI.utils;
 
 import com.bgsoftware.superiorskyblock.api.SuperiorSkyblockAPI;
 import com.bgsoftware.superiorskyblock.api.island.Island;
+import com.bgsoftware.superiorskyblock.api.island.IslandPrivilege;
 import com.bgsoftware.superiorskyblock.api.island.warps.IslandWarp;
 import com.bgsoftware.superiorskyblock.api.wrappers.SuperiorPlayer;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
@@ -34,6 +35,25 @@ public final class WarpRules {
     }
 
     public enum RenameCheck {OK, INVALID, EXISTS}
+
+    /**
+     * Droits d'île demandés pour toucher aux warps, les mêmes que /is setwarp et /is delwarp : le chef les donne à un rang
+     * dans /is permissions.
+     */
+    public enum Right {
+        /** Nom, icône, description, catégorie, position et visibilité. */
+        EDIT("SET_WARP", "messages.no-right-edit"),
+        /** Suppression. */
+        DELETE("DELETE_WARP", "messages.no-right-delete");
+
+        private final String privilege;
+        private final String refusal;
+
+        Right(String privilege, String refusal) {
+            this.privilege = privilege;
+            this.refusal = refusal;
+        }
+    }
 
     /**
      * Longueur maximale (en caractères visibles) d'un nom de warp : celle des noms d'île de SuperiorSkyblock2.
@@ -146,7 +166,7 @@ public final class WarpRules {
         return category == null ? "" : category.name();
     }
 
-    /** Range le warp dans cette catégorie (warp et droits déjà vérifiés par {@link #resolveForEdit}) et le dit au joueur. */
+    /** Range le warp dans cette catégorie (warp et droit déjà vérifiés par {@link #resolveForEdit}) et le dit au joueur. */
     public static void setCategory(SHSSBWarpsGUI plugin, Player player, IslandWarp warp, WarpCategory category) {
         UUID owner = ownerOf(warp.getIsland());
         if (owner == null) {
@@ -256,10 +276,8 @@ public final class WarpRules {
         return warps;
     }
 
-    /**
-     * Le joueur peut-il modifier les warps de cette île ? Il est de l'île, ou il a la permission du staff.
-     */
-    public static boolean canManage(Player player, Island island) {
+    /** Le joueur est de cette île, ou il a la permission du staff. */
+    public static boolean belongs(Player player, Island island) {
         if (player.hasPermission("shssbwarpsgui.admin.editothers")) {
             return true;
         }
@@ -267,11 +285,33 @@ public final class WarpRules {
         return own != null && own.getUniqueId().equals(island.getUniqueId());
     }
 
+    /** Le joueur est de cette île et son rang y a ce droit, ou il a la permission du staff. */
+    public static boolean canManage(Player player, Island island, Right right) {
+        if (player.hasPermission("shssbwarpsgui.admin.editothers")) {
+            return true;
+        }
+        SuperiorPlayer superiorPlayer = known(player.getUniqueId());
+        return superiorPlayer != null && belongs(player, island)
+            && island.hasPermission(superiorPlayer, IslandPrivilege.getByName(right.privilege));
+    }
+
+    /** Comme {@link #canManage} ; un joueur de l'île à qui il manque ce droit lit quel rang il faut. */
+    public static boolean checkRight(SHSSBWarpsGUI plugin, Player player, Island island, Right right) {
+        if (canManage(player, island, right)) {
+            return true;
+        }
+        String role = island.getRequiredPlayerRole(IslandPrivilege.getByName(right.privilege)).getDisplayName();
+        ChatUtils.sendMessage(player, plugin.getConfigManager().text(right.refusal).replace("%role%", role));
+        return false;
+    }
+
     /**
-     * Revérifie, au moment d'agir, que le warp existe toujours sur son île et que le joueur peut le modifier. Dit
-     * pourquoi au joueur et renvoie null sinon ; renvoie le warp à jour sinon.
+     * Revérifie, au moment d'agir, que le warp existe toujours sur son île, que le joueur en est encore membre et que son
+     * rang a ce droit. Dit pourquoi au joueur et renvoie null sinon ; renvoie le warp à jour sinon.
+     *
+     * @param right droit demandé, ou null si être de l'île suffit
      */
-    public static IslandWarp resolveForEdit(SHSSBWarpsGUI plugin, Player player, IslandWarp warp) {
+    public static IslandWarp resolveForEdit(SHSSBWarpsGUI plugin, Player player, IslandWarp warp, Right right) {
         ConfigManager cfgMgr = plugin.getConfigManager();
         Island island = warp.getIsland();
         if (island == null) {
@@ -283,10 +323,10 @@ public final class WarpRules {
             ChatUtils.sendMessage(player, cfgMgr.msgWarpNotFound.replace("%warp_name%", warp.getName()));
             return null;
         }
-        if (!canManage(player, island)) {
+        if (!belongs(player, island)) {
             ChatUtils.sendMessage(player, cfgMgr.msgNotYourWarp.replace("%warp_name%", warp.getName()));
             return null;
         }
-        return current;
+        return right == null || checkRight(plugin, player, island, right) ? current : null;
     }
 }

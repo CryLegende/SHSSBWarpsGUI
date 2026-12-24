@@ -122,6 +122,9 @@ public class IslandCommand {
             ChatUtils.sendMessage(player, cfg.msgWarpNotFound.replace("%warp_name%", warpName));
             return;
         }
+        if (!WarpRules.checkRight(plugin, player, island, WarpRules.Right.EDIT)) {
+            return;
+        }
         switch (option) {
             case "confirmicon":
                 WarpRules.setIconFromHand(plugin, player, warp);

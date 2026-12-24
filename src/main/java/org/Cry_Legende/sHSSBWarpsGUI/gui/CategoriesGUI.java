@@ -106,7 +106,7 @@ public class CategoriesGUI extends BaseGUI {
     public void assign(Player player, String categoryId) {
         WarpCategory category = plugin.getWarpCategories().find(categoryId);
         if (warp == null || category == null) return;
-        IslandWarp current = WarpRules.resolveForEdit(plugin, player, warp);
+        IslandWarp current = WarpRules.resolveForEdit(plugin, player, warp, WarpRules.Right.EDIT);
         if (current == null) {
             player.closeInventory();
             return;

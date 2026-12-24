@@ -146,13 +146,22 @@ public class ManageWarpGUI extends BaseGUI {
             return;
         }
 
-        // Le menu a pu rester ouvert pendant que le warp disparaissait ou que les droits du joueur changeaient
-        if (WarpRules.resolveForEdit(plugin, player, this.warpToManage) == null) {
+        // Le menu a pu rester ouvert pendant que le warp disparaissait ou que le joueur quittait l'île
+        if (WarpRules.resolveForEdit(plugin, player, this.warpToManage, null) == null) {
             player.closeInventory();
             return;
         }
 
         ConfigManager cfgMgr = plugin.getConfigManager();
+        WarpRules.Right right = switch (action.toUpperCase(Locale.ROOT)) {
+            case "DELETE_WARP_CONFIRM", "DO_DELETE_WARP" -> WarpRules.Right.DELETE;
+            case "MANAGE_WARP_FEATURE" -> null; // réservé au chef, vérifié avec le paiement
+            default -> WarpRules.Right.EDIT;
+        };
+        if (right != null && !WarpRules.checkRight(plugin, player, this.island, right)) {
+            cfgMgr.play(player, "refus");
+            return;
+        }
         String messageToSend;
 
         switch (action.toUpperCase(Locale.ROOT)) {
@@ -304,7 +313,7 @@ public class ManageWarpGUI extends BaseGUI {
      * Oui, dans le dialogue de suppression : revérifie que le warp existe toujours et que le joueur peut le supprimer.
      */
     private void confirmDeleteFromDialog(Player player) {
-        IslandWarp current = WarpRules.resolveForEdit(plugin, player, this.warpToManage);
+        IslandWarp current = WarpRules.resolveForEdit(plugin, player, this.warpToManage, WarpRules.Right.DELETE);
         if (current == null) {
             return;
         }

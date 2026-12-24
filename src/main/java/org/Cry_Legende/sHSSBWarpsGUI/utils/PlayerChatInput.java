@@ -108,29 +108,20 @@ public class PlayerChatInput implements Listener {
                     }
                     return;
                 }
-                Island island = actionInfo.warp.getIsland();
-
-                if (island == null) {
-                    ChatUtils.sendMessage(player, cfgMgr.msgIslandNotFound);
-                    pendingActions.remove(playerId);
-                    return;
-                }
-                IslandWarp currentWarp = island.getWarp(actionInfo.warp.getName());
-                if (currentWarp == null) {
-                    String msg = cfgMgr.msgWarpNotFound.replace("%warp_name%", actionInfo.warp.getName());
-                    ChatUtils.sendMessage(player, msg);
-                    pendingActions.remove(playerId);
-                    return;
-                }
-                actionInfo.warp = currentWarp;
-
-                String messageToSend;
-
                 if (input.equalsIgnoreCase("annuler") || input.equalsIgnoreCase("cancel")) {
                     pendingActions.remove(playerId);
                     ChatUtils.sendMessage(player, cfgMgr.msgActionCancelled);
                     return;
                 }
+                // le warp a pu disparaître, ou le joueur quitter l'île ou perdre son rang, pendant qu'il écrivait
+                IslandWarp currentWarp = WarpRules.resolveForEdit(plugin, player, actionInfo.warp, WarpRules.Right.EDIT);
+                if (currentWarp == null) {
+                    pendingActions.remove(playerId);
+                    return;
+                }
+                actionInfo.warp = currentWarp;
+                Island island = currentWarp.getIsland();
+                String messageToSend;
 
                 switch (actionInfo.type) {
                     case RENAME_WARP:

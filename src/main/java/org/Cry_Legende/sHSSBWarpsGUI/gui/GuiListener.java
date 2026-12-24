@@ -387,7 +387,7 @@ public class GuiListener implements Listener {
             cfgMgr.play(player, "refus");
             return;
         }
-        if (!WarpRules.canManage(player, island)) {
+        if (!WarpRules.belongs(player, island)) {
             ChatUtils.sendMessage(player, cfgMgr.msgNotYourWarp.replace("%warp_name%", warpNameStr));
             cfgMgr.play(player, "refus");
             return;
@@ -395,6 +395,12 @@ public class GuiListener implements Listener {
         IslandWarp warpToManage = island.getWarp(warpNameStr);
         if (warpToManage == null) {
             ChatUtils.sendMessage(player, cfgMgr.msgWarpNotFound.replace("%warp_name%", warpNameStr));
+            cfgMgr.play(player, "refus");
+            return;
+        }
+        // un rang qui ne peut ni modifier ni supprimer n'a rien à faire dans ce menu
+        if (!WarpRules.canManage(player, island, WarpRules.Right.DELETE)
+            && !WarpRules.checkRight(plugin, player, island, WarpRules.Right.EDIT)) {
             cfgMgr.play(player, "refus");
             return;
         }

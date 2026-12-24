@@ -134,7 +134,7 @@ public final class WarpDialogs {
             ChatUtils.sendMessage(player, cfgMgr.msgActionCancelled);
             return;
         }
-        IslandWarp current = WarpRules.resolveForEdit(plugin, player, warp);
+        IslandWarp current = WarpRules.resolveForEdit(plugin, player, warp, WarpRules.Right.EDIT);
         if (current == null) {
             return;
         }
@@ -211,7 +211,7 @@ public final class WarpDialogs {
             ChatUtils.sendMessage(player, cfgMgr.msgActionCancelled);
             return;
         }
-        IslandWarp current = WarpRules.resolveForEdit(plugin, player, warp);
+        IslandWarp current = WarpRules.resolveForEdit(plugin, player, warp, WarpRules.Right.EDIT);
         if (current == null) {
             return;
         }

@@ -18,6 +18,10 @@ messages:
   # le joueur qui tape /is warp ou /is editwarp n'a pas d'île
   no-island: "&7&l« &c&lSH &8&l» &7Vous n'avez &cpas d'île&7."
   not-your-warp: "&7&l« &c&lSH &8&l» &7Le warp &c%warp_name% &7ne vous appartient pas."
+  # le rang du joueur sur son île ne permet pas de modifier ou de supprimer un warp (droits de /is setwarp et /is delwarp) ;
+  # %role% rang qu'il faut
+  no-right-edit: "&7&l« &c&lSH &8&l» &7Il faut être &c%role% &7pour modifier un warp.\n&7Le chef de l'île règle les droits dans &c/is permissions&7."
+  no-right-delete: "&7&l« &c&lSH &8&l» &7Il faut être &c%role% &7pour supprimer un warp.\n&7Le chef de l'île règle les droits dans &c/is permissions&7."
   generic-error: "&7&l« &c&lSH &8&l» &7Une &cerreur &7est survenue, recommencez l'action."
   action-cancelled: "&7&l« &e&lSH &8&l» &7Action &eannulée&7."
   pending-input-action-cancelled: "&7&l« &e&lSH &8&l» &7Saisie en attente &eannulée&7."
