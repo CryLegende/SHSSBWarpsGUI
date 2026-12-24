@@ -1,7 +1,7 @@
 package org.Cry_Legende.sHSSBWarpsGUI.hooks;
 
-import me.clip.placeholderapi.PlaceholderAPI;
 import org.Cry_Legende.sHSSBWarpsGUI.SHSSBWarpsGUI;
+import org.Cry_Legende.socle.Variables;
 import org.bukkit.OfflinePlayer;
 
 public class PAPIHook {
@@ -14,7 +14,7 @@ public class PAPIHook {
 
     public String setPlaceholders(OfflinePlayer player, String text) {
         if (papiEnabled && text != null) {
-            return PlaceholderAPI.setPlaceholders(player, text);
+            return Variables.remplacer(player, text);
         }
         return text;
     }
